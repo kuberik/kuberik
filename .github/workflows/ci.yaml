@@ -165,15 +165,12 @@ jobs:
         # declare metadata.namespace: default, so apply in-place.
         run: |
           set -euo pipefail
-          # samples/rollout.yaml is not applied: this job runs with the
-          # release-controller disabled, so no ReleaseSource becomes Ready
-          # for the Rollout to read. Apply it again once the job can run the
-          # release-controller.
           kubectl apply -f chart/kuberik/samples/releasesource.yaml
+          kubectl apply -f chart/kuberik/samples/rollout.yaml
           kubectl apply -f chart/kuberik/samples/gate.yaml
           kubectl apply -f chart/kuberik/samples/schedule.yaml
           kubectl apply -f chart/kuberik/samples/healthcheck.yaml
-          kubectl get releasesource,rolloutgate,rolloutschedule,healthcheck -n default
+          kubectl get releasesource,rollout,rolloutgate,rolloutschedule,healthcheck -n default
 
       - name: Apply repo examples
         # Validates the user-facing examples render against the chart's CRDs.
@@ -187,15 +184,14 @@ jobs:
           for ns in production staging; do
             kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
           done
-          # basic-rollout/rollout.yaml is not applied for the same reason
-          # (no release-controller in this job); validate its ReleaseSource only.
           kubectl apply -f examples/basic-rollout/releasesource.yaml
+          kubectl apply -f examples/basic-rollout/rollout.yaml
           kubectl apply -f examples/with-gate/gate.yaml
           kubectl apply -f examples/with-schedule/schedule.yaml
           kubectl apply -f examples/with-schedule/freeze.yaml
           kubectl apply -f examples/with-environments/environments.yaml
           kubectl get rollout,rolloutgate,rolloutschedule,clusterrolloutschedule,environment -A | \
-            grep -E 'business-hours|christmas-freeze|staging|production'
+            grep -E 'my-app|business-hours|christmas-freeze|staging|production'
       - name: Verify helm uninstall is clean
         # Uninstall should leave no Deployments or Services in
         # kuberik-system. CRDs intentionally remain: they carry
