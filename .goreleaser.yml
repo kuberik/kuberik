@@ -1,6 +1,10 @@
 project_name: kuberik
 changelog:
   use: github-native
+# A tag with a pre-release suffix (v0.10.0-rc.0) publishes a GitHub pre-release
+# and skips the Homebrew formula and the :latest image.
+release:
+  prerelease: auto
 builds:
   - <<: &build_defaults
       binary: kuberik
@@ -58,6 +62,7 @@ brews:
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     directory: Formula
+    skip_upload: auto
     homepage: "https://kuberik.com"
     description: "Kuberik CLI - Kubernetes-native continuous delivery"
     license: "Apache-2.0"
@@ -103,6 +108,7 @@ docker_manifests:
       - 'ghcr.io/kuberik/kuberik-cli:{{ .Tag }}-amd64'
       - 'ghcr.io/kuberik/kuberik-cli:{{ .Tag }}-arm64'
   - name_template: 'ghcr.io/kuberik/kuberik-cli:latest'
+    skip_push: auto
     image_templates:
       - 'ghcr.io/kuberik/kuberik-cli:{{ .Tag }}-amd64'
       - 'ghcr.io/kuberik/kuberik-cli:{{ .Tag }}-arm64'
