@@ -11,8 +11,10 @@ curl -fsSL "https://github.com/kuberik/rollout-controller/releases/download/${ve
 # Sync exactly: rollout-controller CRDs are the kuberik.com group minus the
 # release-controller ones; files the release no longer ships are removed.
 crds="$root/chart/kuberik/files/crds"
+# Only <plural>.kuberik.com files: environments.environments.kuberik.com and
+# rollouttests.rollout.kuberik.com belong to other controllers.
 for f in "$crds"/*.kuberik.com.yaml; do
-  case "$(basename "$f")" in releasesources.*|releaseslices.*) ;; *) rm -f "$f" ;; esac
+  case "$(basename "$f")" in releasesources.*|releaseslices.*) ;; *.*.kuberik.com.yaml) ;; *) rm -f "$f" ;; esac
 done
 python3 - "$tmp/install.yaml" "$crds" <<'PY'
 import re, sys
