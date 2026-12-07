@@ -26,7 +26,7 @@ for doc in re.split(r"^---\s*$", open(src).read(), flags=re.M):
         print("updated", name)
 PY
 sed -i "s/^appVersion: .*/appVersion: \"${ver#v}\"/" "$root/chart/kuberik/Chart.yaml"
-sed -i -E "s#(rollout-controller/releases/download/)v[0-9.]+#\1${ver}#" "$root/config/install/kustomization.yaml"
+sed -i -E "s#(rollout-controller/releases/download/)v[0-9][^/]*#\1${ver}#" "$root/config/install/kustomization.yaml"
 # CI wiring that waits for this bump: the pinned CRD now has releaseSourceRef,
 # so apply the sample/example Rollouts, and the kind jobs run the
 # release-controller (its image must be published by the time this runs).
@@ -38,11 +38,13 @@ s = re.sub(r"[ ]*# releaseController\.enabled=false until[^\n]*\n[ ]*# publishes
 s = re.sub(r"[ ]*--set releaseController\.enabled=false \\\n", "", s)
 s = re.sub(r"[ ]*# samples/rollout\.yaml is not applied[^\n]*\n[ ]*# release-controller disabled[^\n]*\n"
            r"[ ]*# for the Rollout[^\n]*\n[ ]*# release-controller\.\n", "", s)
-s = s.replace("kubectl apply -f chart/kuberik/samples/releasesource.yaml\n",
-              "kubectl apply -f chart/kuberik/samples/releasesource.yaml\n          kubectl apply -f chart/kuberik/samples/rollout.yaml\n")
+if "samples/rollout.yaml\n" not in s:
+    s = s.replace("kubectl apply -f chart/kuberik/samples/releasesource.yaml\n",
+                  "kubectl apply -f chart/kuberik/samples/releasesource.yaml\n          kubectl apply -f chart/kuberik/samples/rollout.yaml\n")
 s = re.sub(r"[ ]*# basic-rollout/rollout\.yaml is not applied[^\n]*\n[ ]*# \(no release-controller[^\n]*\n", "", s)
-s = s.replace("kubectl apply -f examples/basic-rollout/releasesource.yaml\n",
-              "kubectl apply -f examples/basic-rollout/releasesource.yaml\n          kubectl apply -f examples/basic-rollout/rollout.yaml\n")
+if "basic-rollout/rollout.yaml\n" not in s:
+    s = s.replace("kubectl apply -f examples/basic-rollout/releasesource.yaml\n",
+                  "kubectl apply -f examples/basic-rollout/releasesource.yaml\n          kubectl apply -f examples/basic-rollout/rollout.yaml\n")
 s = s.replace("get releasesource,rolloutgate", "get releasesource,rollout,rolloutgate")
 s = s.replace("grep -E 'business-hours", "grep -E 'my-app|business-hours")
 open(p, "w").write(s)
