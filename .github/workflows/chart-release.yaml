@@ -1,10 +1,13 @@
 name: chart-release
 on:
   push:
-    branches: [main]
+    # release-X.Y carries the release candidates and patch releases.
+    branches: [main, 'release-*']
     paths:
       - 'chart/**'
       - '.github/workflows/chart-release.yaml'
+  # cut-release.yml dispatches this on the release branch it pushes.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +25,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Refuse to publish with unpinned component versions
+        # Component image versions are RELEASE-PLACEHOLDER between releases;
+        # the release process fills them with hack/set-chart-versions.sh.
+        run: hack/set-chart-versions.sh --check
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -32,11 +40,20 @@ jobs:
         with:
           version: v3.16.3
 
+      - name: Is this a pre-release?
+        id: chart
+        # A chart version with a pre-release suffix (0.10.0-rc.0) is never the
+        # latest release; helm skips it unless asked for with --devel.
+        run: |
+          version=$(grep '^version:' chart/kuberik/Chart.yaml | awk '{print $2}')
+          if [[ "$version" == *-* ]]; then latest=false; else latest=true; fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
       - name: Run chart-releaser (gh-pages helm repo)
         uses: helm/chart-releaser-action@v1.7.0
         with:
           charts_dir: chart
-          mark_as_latest: true
+          mark_as_latest: ${{ steps.chart.outputs.latest }}
           skip_existing: true
         env:
           CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"

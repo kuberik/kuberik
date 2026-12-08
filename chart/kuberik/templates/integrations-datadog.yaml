@@ -164,7 +164,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: datadog-controller
     control-plane: controller-manager
-  name: datadog-controller-controller-manager-metrics-service
+  name: datadog-controller-metrics
   namespace: {{ .Values.namespace }}
 spec:
   ports:
@@ -183,7 +183,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: datadog-controller
     control-plane: controller-manager
-  name: datadog-controller-controller-manager
+  name: datadog-controller
   namespace: {{ .Values.namespace }}
 spec:
   replicas: {{ .Values.integrations.datadog.replicas }}
@@ -206,7 +206,7 @@ spec:
         - --health-probe-bind-address=:8081
         command:
         - /manager
-        image: {{ printf "%s:%s" .Values.integrations.datadog.image.repository (.Values.integrations.datadog.image.tag | default "v0.1.0") | quote }}
+        image: {{ printf "%s:%s" .Values.integrations.datadog.image.repository (.Values.integrations.datadog.image.tag | default (include "kuberik.version.datadogController" .)) | quote }}
         {{- with (dig "existingSecret" "" .Values.integrations.datadog) }}
         # Datadog API credentials for the datadog and datadog-incidents
         # classes. Keys: api-key, app-key, site.

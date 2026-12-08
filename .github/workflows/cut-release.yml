@@ -1,0 +1,96 @@
+name: Cut release
+
+# Cuts a chart + CLI release candidate or final release on a release-X.Y branch
+# with hack/release.sh, creating the branch from main first when it does not
+# exist yet. Pushes made with GITHUB_TOKEN start no workflows, so this one
+# dispatches chart-release.yaml on the branch and release.yaml on the tag.
+#
+# GITHUB_TOKEN cannot push workflow files. The first pin of a release line edits
+# ci.yaml (hack/bump-rollout-controller.sh); cut that one locally with
+# hack/release.sh and push it yourself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      line:
+        description: "Release line, e.g. 0.12 (release-0.12 is created from main if missing)"
+        required: true
+      kind:
+        description: "rc = next vX.Y.Z-rc.N, final = vX.Y.Z"
+        required: true
+        type: choice
+        options: [rc, final]
+        default: rc
+      components:
+        description: "Component tags for hack/set-chart-versions.sh, e.g. --rollout-controller v0.12.0-rc.0 --release-controller v0.2.0-rc.0 --dashboard v0.10.0-rc.0 --environment-controller v0.2.0-rc.1 --datadog-controller v0.2.0-rc.3 --openkruise-controller v0.5.0-rc.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cut-release
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Validate inputs
+        env:
+          LINE: ${{ inputs.line }}
+        run: |
+          [[ "$LINE" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "line must look like 0.12 (got '$LINE')"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check out or create release-${{ inputs.line }}
+        env:
+          LINE: ${{ inputs.line }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          if git ls-remote --exit-code --heads origin "release-${LINE}" >/dev/null; then
+            git checkout -B "release-${LINE}" "origin/release-${LINE}"
+          elif [[ "$KIND" == "rc" ]]; then
+            hack/release.sh branch "$LINE"
+          else
+            echo "release-${LINE} does not exist; cut an rc first"; exit 1
+          fi
+
+      - name: Tag
+        id: tag
+        env:
+          KIND: ${{ inputs.kind }}
+          COMPONENTS: ${{ inputs.components }}
+        run: |
+          read -r -a args <<<"$COMPONENTS"
+          hack/release.sh "$KIND" "${args[@]}"
+          echo "version=$(git describe --tags --exact-match HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Push branch and tag
+        env:
+          LINE: ${{ inputs.line }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: git push --atomic origin "release-${LINE}" "refs/tags/${VERSION}"
+
+      - name: Start the tag's workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          gh workflow run chart-release.yaml --ref "release-${{ inputs.line }}"
+          gh workflow run release.yaml --ref "$VERSION"
+          echo "### ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tagged on release-${{ inputs.line }}; started: chart-release.yaml, release.yaml" >> "$GITHUB_STEP_SUMMARY"
