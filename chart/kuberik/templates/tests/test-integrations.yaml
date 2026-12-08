@@ -1,7 +1,7 @@
 {{- $integrationDeployments := dict }}
-{{- if .Values.integrations.datadog.enabled }}{{ $_ := set $integrationDeployments "datadog" "datadog-controller-controller-manager" }}{{ end }}
-{{- if .Values.integrations.openkruise.enabled }}{{ $_ := set $integrationDeployments "openkruise" "openkruise-controller-manager" }}{{ end }}
-{{- if .Values.integrations.environment.enabled }}{{ $_ := set $integrationDeployments "environment" "environment-controller-manager" }}{{ end }}
+{{- if .Values.integrations.datadog.enabled }}{{ $_ := set $integrationDeployments "datadog" "datadog-controller" }}{{ end }}
+{{- if .Values.integrations.openkruise.enabled }}{{ $_ := set $integrationDeployments "openkruise" "openkruise-controller" }}{{ end }}
+{{- if .Values.integrations.environment.enabled }}{{ $_ := set $integrationDeployments "environment" "environment-controller" }}{{ end }}
 {{- range $key, $deploy := $integrationDeployments }}
 ---
 apiVersion: v1

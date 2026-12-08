@@ -290,7 +290,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: openkruise-controller
     control-plane: controller-manager
-  name: openkruise-controller-manager-metrics-service
+  name: openkruise-controller-metrics
   namespace: {{ .Values.namespace }}
 spec:
   ports:
@@ -309,7 +309,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: openkruise-controller
     control-plane: controller-manager
-  name: openkruise-controller-manager
+  name: openkruise-controller
   namespace: {{ .Values.namespace }}
 spec:
   replicas: {{ .Values.integrations.openkruise.replicas }}
