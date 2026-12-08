@@ -12,7 +12,7 @@ kind: Kustomization
 
 resources:
   # Core (required)
-  - https://github.com/kuberik/rollout-controller/releases/download/v0.12.0-rc.0/install.yaml
+  - https://github.com/kuberik/rollout-controller/releases/download/v0.12.0-rc.1/install.yaml
 
   # Release source (required for Rollouts to get releases; reconciles ReleaseSource objects that Rollouts
   # reference via spec.releaseSourceRef). The release process uncomments and pins

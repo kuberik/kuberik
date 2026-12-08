@@ -2,12 +2,12 @@ apiVersion: v2
 name: kuberik
 description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller, the optional release-controller and optional integration controllers.
 type: application
-version: 0.10.0-rc.4
+version: 0.10.0-rc.5
 # appVersion is the rollout-controller version (image tag = "v" + appVersion).
 # RELEASE-PLACEHOLDER until the release process runs hack/set-chart-versions.sh,
 # which sets it together with the other component versions in
 # templates/_versions.tpl. chart-release refuses to publish while it remains.
-appVersion: "0.12.0-rc.0"
+appVersion: "0.12.0-rc.1"
 home: https://kuberik.com
 sources:
   - https://github.com/kuberik/kuberik
