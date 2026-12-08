@@ -164,7 +164,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: datadog-controller
     control-plane: controller-manager
-  name: datadog-controller-controller-manager-metrics-service
+  name: datadog-controller-metrics
   namespace: {{ .Values.namespace }}
 spec:
   ports:
@@ -183,7 +183,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: datadog-controller
     control-plane: controller-manager
-  name: datadog-controller-controller-manager
+  name: datadog-controller
   namespace: {{ .Values.namespace }}
 spec:
   replicas: {{ .Values.integrations.datadog.replicas }}
