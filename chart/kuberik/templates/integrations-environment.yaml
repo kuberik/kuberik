@@ -294,7 +294,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: environment-controller
     control-plane: controller-manager
-  name: environment-controller-manager-metrics-service
+  name: environment-controller-metrics
   namespace: {{ .Values.namespace }}
 spec:
   ports:
@@ -313,7 +313,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/name: environment-controller
     control-plane: controller-manager
-  name: environment-controller-manager
+  name: environment-controller
   namespace: {{ .Values.namespace }}
 spec:
   replicas: {{ .Values.integrations.environment.replicas }}
