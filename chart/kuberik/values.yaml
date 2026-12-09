@@ -127,6 +127,20 @@ integrations:
     topologySpreadConstraints: []
     extraArgs: []
     extraEnv: []
+  # prometheus-alert HealthChecks: reads alert state from Prometheus /
+  # Alertmanager.
+  prometheus:
+    enabled: false
+    image:
+      repository: ghcr.io/kuberik/prometheus-controller
+      tag: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources: {}
+    priorityClassName: ""
+    topologySpreadConstraints: []
+    extraArgs: []
+    extraEnv: []
   # Reads its site from the optional ConfigMap `kuberik-cluster-info` (key site).
   environment:
     enabled: false

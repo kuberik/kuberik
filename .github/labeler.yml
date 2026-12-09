@@ -61,6 +61,7 @@ area/environment:
 area/prometheus:
   - changed-files:
       - any-glob-to-any-file:
+          - chart/kuberik/templates/generated/prometheus-controller.yaml
           - examples/with-prometheus/**
 
 area/rollout-dashboard:

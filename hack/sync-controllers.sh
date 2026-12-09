@@ -24,6 +24,7 @@ CONTROLLERS=(
   "datadog-controller     integrations.datadog     datadogController"
   "openkruise-controller  integrations.openkruise  openkruiseController"
   "environment-controller integrations.environment environmentController"
+  "prometheus-controller  integrations.prometheus  prometheusController"
 )
 
 check=false

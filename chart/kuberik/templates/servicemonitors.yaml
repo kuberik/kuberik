@@ -9,6 +9,7 @@ Service that each controller's config/ ships.
 {{- if .Values.integrations.datadog.enabled }}{{ $controllers = append $controllers "datadog-controller" }}{{ end }}
 {{- if .Values.integrations.openkruise.enabled }}{{ $controllers = append $controllers "openkruise-controller" }}{{ end }}
 {{- if .Values.integrations.environment.enabled }}{{ $controllers = append $controllers "environment-controller" }}{{ end }}
+{{- if .Values.integrations.prometheus.enabled }}{{ $controllers = append $controllers "prometheus-controller" }}{{ end }}
 {{- range $controllers }}
 ---
 apiVersion: monitoring.coreos.com/v1

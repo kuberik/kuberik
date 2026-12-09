@@ -10,7 +10,7 @@ The chart installs:
 - 13 CRDs, rendered as chart resources (`templates/crds.yaml` reads `files/crds/`) so `helm upgrade` installs new ones and updates existing ones: Kuberik core (incl. `RolloutDependency` and the manual-approval kinds `ApprovalPolicy`, `ClusterApprovalPolicy`, `RolloutApproval`) + release-controller (`ReleaseSource`, `ReleaseSlice`) + openkruise + environment. They carry `helm.sh/resource-policy: keep`.
 - rollout-controller, and release-controller (`releaseController.enabled`, on by default; Rollouts need it for releases), with the release-controller reader bound to the rollout-controller, rollout-dashboard and environment-controller service accounts.
 - On Kubernetes 1.30+, two ValidatingAdmissionPolicies with bindings (see [Manual approvals](#manual-approvals)).
-- Optional integration controllers: datadog-controller, openkruise-controller, environment-controller (`integrations.<name>.enabled`).
+- Optional integration controllers: datadog-controller, prometheus-controller, openkruise-controller, environment-controller (`integrations.<name>.enabled`).
 - Optional rollout-dashboard and cluster auth gate.
 
 ## How the controller templates are made
@@ -20,7 +20,6 @@ Each controller's manifests live in its own repo's `config/` (kubebuilder + kust
 - Never edit `templates/generated/` or `files/crds/`. Change the controller's `config/`, release it, then pin it with `hack/set-chart-versions.sh`, which reruns the sync.
 - CI runs `hack/sync-controllers.sh --check` and fails when the generated files do not match the pinned releases.
 - Every controller takes the same values: `enabled`, `image`, `replicas`, `resources` (`{}` keeps the controller's own), `extraArgs`, `extraEnv`, `priorityClassName`, `topologySpreadConstraints`. `imagePullSecrets`, `podSecurityContext`, `nodeSelector`, `tolerations` and `affinity` apply to all of them.
-- prometheus-controller has no release yet, so the chart does not install it.
 
 ## Install
 
@@ -67,6 +66,7 @@ helm install kuberik ./chart/kuberik \
 | `<controller>.extraArgs` / `.extraEnv` | `[]` | Appended to the manager's args / env, e.g. `rolloutController.extraArgs: [--zap-log-level=debug]` |
 | `<controller>.resources` | `{}` | Requests/limits; empty keeps the controller's own |
 | `integrations.datadog.enabled` | `false` | Install datadog-controller; it reads `DD_API_KEY`/`DD_APP_KEY`/`DD_SITE` from the optional Secret `datadog-credentials` (keys `api-key`, `app-key`, `site`) |
+| `integrations.prometheus.enabled` | `false` | Install prometheus-controller (`prometheus-alert` HealthChecks) |
 | `integrations.openkruise.enabled` | `false` | Install openkruise-controller |
 | `integrations.environment.enabled` | `false` | Install environment-controller |
 | `dashboard.enabled` | `false` | Install rollout-dashboard |
