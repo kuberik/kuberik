@@ -1,9 +1,15 @@
+{{- /*
+One ServiceMonitor per installed controller, scraping the <name>-metrics
+Service that each controller's config/ ships.
+*/}}
 {{- if and .Values.metrics.serviceMonitor.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
-{{- $integrations := list }}
-{{- if .Values.integrations.datadog.enabled }}{{ $integrations = append $integrations "datadog-controller" }}{{ end }}
-{{- if .Values.integrations.openkruise.enabled }}{{ $integrations = append $integrations "openkruise-controller" }}{{ end }}
-{{- if .Values.integrations.environment.enabled }}{{ $integrations = append $integrations "environment-controller" }}{{ end }}
-{{- range $integrations }}
+{{- $controllers := list }}
+{{- if .Values.rolloutController.enabled }}{{ $controllers = append $controllers "rollout-controller" }}{{ end }}
+{{- if .Values.releaseController.enabled }}{{ $controllers = append $controllers "release-controller" }}{{ end }}
+{{- if .Values.integrations.datadog.enabled }}{{ $controllers = append $controllers "datadog-controller" }}{{ end }}
+{{- if .Values.integrations.openkruise.enabled }}{{ $controllers = append $controllers "openkruise-controller" }}{{ end }}
+{{- if .Values.integrations.environment.enabled }}{{ $controllers = append $controllers "environment-controller" }}{{ end }}
+{{- range $controllers }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor

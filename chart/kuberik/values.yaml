@@ -35,41 +35,39 @@ crds:
 admissionPolicies:
   enabled: true
 
-# Core rollout-controller settings. Always installed.
+# Controllers. Their manifests are generated from each controller's config/
+# at the pinned release (templates/generated/, hack/sync-controllers.sh), so
+# the chart installs exactly what `kubectl apply -f install.yaml` does. Every
+# controller takes the same settings:
+#   enabled                    install it
+#   image.repository/tag       tag defaults to the version the chart pins
+#   image.pullPolicy
+#   replicas
+#   resources                  {} keeps the controller's own requests/limits
+#   extraArgs                  appended to the manager's args
+#   extraEnv                   appended to the manager's env (corev1.EnvVar)
+#   priorityClassName, topologySpreadConstraints
+
+# rollout-controller: the core. Always install it.
 rolloutController:
   enabled: true
   image:
     repository: ghcr.io/kuberik/rollout-controller
-    # Defaults to the chart's appVersion when empty.
-    tag: ""
+    tag: ""  # defaults to the chart's appVersion
     pullPolicy: IfNotPresent
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      memory: 256Mi
-  serviceAccount:
-    name: rollout-controller
-    annotations: {}
   replicas: 1
-  logLevel: info
+  resources: {}
+  # Only emitted when enabled AND replicas > 1. Provide either
+  # minAvailable or maxUnavailable; if both unset, defaults to
+  # minAvailable: 1.
   podDisruptionBudget:
-    # Only emitted when enabled AND replicas > 1. Provide either
-    # minAvailable or maxUnavailable; if both unset, defaults to
-    # minAvailable: 1.
     enabled: false
     minAvailable: ""
     maxUnavailable: ""
-  # Scheduling controls for the rollout-controller pods.
   priorityClassName: ""
   topologySpreadConstraints: []
-  # Extra command-line args appended to /manager. Examples:
-  #   - "--reconcile-interval=30s"
-  #   - "--leader-elect-lease-duration=15s"
+  # e.g. ["--zap-log-level=debug"]
   extraArgs: []
-  # Extra environment variables for the manager container. Standard
-  # corev1.EnvVar shape - supports valueFrom: { secretKeyRef|configMapKeyRef }.
   extraEnv: []
 
 # release-controller: watches OCI registries and publishes ReleaseSource /
@@ -80,18 +78,12 @@ releaseController:
   enabled: true
   image:
     repository: ghcr.io/kuberik/release-controller
-    # Defaults to the version pinned by the template when empty.
     tag: ""
     pullPolicy: IfNotPresent
   replicas: 1
-  resources:
-    requests:
-      cpu: 10m
-      memory: 64Mi
-    limits:
-      cpu: 500m
-      memory: 128Mi
-  # Extra command-line args appended to /manager.
+  resources: {}
+  priorityClassName: ""
+  topologySpreadConstraints: []
   extraArgs: []
   extraEnv: []
 
@@ -109,44 +101,45 @@ metrics:
 
 # Optional integration controllers. Enable the ones you need.
 integrations:
+  # Reads DD_API_KEY / DD_APP_KEY / DD_SITE from the optional Secret
+  # `datadog-credentials` (keys api-key, app-key, site) in the namespace.
   datadog:
     enabled: false
     image:
       repository: ghcr.io/kuberik/datadog-controller
-      tag: ""  # defaults to the version pinned by the template
-    # Name of an existing Secret with `api-key`, `app-key` and `site` keys,
-    # mapped to DD_API_KEY / DD_APP_KEY / DD_SITE for the datadog and
-    # datadog-incidents HealthCheck classes. The refs are optional, so the
-    # controller still starts if the Secret does not exist yet. Set to "" to
-    # not wire them at all.
-    existingSecret: datadog-credentials
-    replicas: 1
-    resources:
-      requests: { cpu: 10m, memory: 64Mi }
-      limits:   { cpu: 500m, memory: 128Mi }
-  prometheus:
-    enabled: false
-    image:
-      repository: ghcr.io/kuberik/prometheus-controller
       tag: ""
+      pullPolicy: IfNotPresent
+    replicas: 1
+    resources: {}
+    priorityClassName: ""
+    topologySpreadConstraints: []
+    extraArgs: []
+    extraEnv: []
   openkruise:
     enabled: false
     image:
       repository: ghcr.io/kuberik/openkruise-controller
       tag: ""
+      pullPolicy: IfNotPresent
     replicas: 1
-    resources:
-      requests: { cpu: 10m, memory: 64Mi }
-      limits:   { cpu: 500m, memory: 128Mi }
+    resources: {}
+    priorityClassName: ""
+    topologySpreadConstraints: []
+    extraArgs: []
+    extraEnv: []
+  # Reads its site from the optional ConfigMap `kuberik-cluster-info` (key site).
   environment:
     enabled: false
     image:
       repository: ghcr.io/kuberik/environment-controller
       tag: ""
+      pullPolicy: IfNotPresent
     replicas: 1
-    resources:
-      requests: { cpu: 10m, memory: 64Mi }
-      limits:   { cpu: 500m, memory: 128Mi }
+    resources: {}
+    priorityClassName: ""
+    topologySpreadConstraints: []
+    extraArgs: []
+    extraEnv: []
 
 # Optional dashboard (rollout-dashboard web UI).
 dashboard:
@@ -336,29 +329,21 @@ auth:
   # like --whitelist-domain, --upstream-timeout, etc.
   extraArgs: []
 
-# Common pod settings applied to all controllers.
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 65534
-  fsGroup: 65534
-  seccompProfile:
-    type: RuntimeDefault
-
+# Pod settings applied to every controller. An empty podSecurityContext keeps
+# each controller's own (runAsNonRoot, RuntimeDefault seccomp).
+podSecurityContext: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# Labels and annotations merged into every chart-managed resource. Useful
-# for cost-allocation tags, multi-tenant identifiers, GitOps source labels,
-# etc. Integration-controller resources vendored from upstream releases
-# are NOT affected (their labels stay matching the upstream selectors).
+# Labels and annotations merged into the chart's own resources (dashboard,
+# auth, ServiceMonitors, ...). The generated controller resources keep the
+# labels their config/ ships, which their selectors match.
 commonLabels: {}
 commonAnnotations: {}
 
-# imagePullSecrets attached to the rollout-controller ServiceAccount.
-# Use this when the controller image lives in a private registry.
-# Integration controllers have their own SAs - attach secrets to those
-# separately via kubectl patch.
+# imagePullSecrets for every controller pod. Use this when the controller
+# images live in a private registry.
 imagePullSecrets: []
 # Example:
 # imagePullSecrets:

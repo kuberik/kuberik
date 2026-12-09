@@ -46,6 +46,12 @@ done
 out=$(t --set crds.install=false)
 check "crds.install=false renders no CRDs" "$([ "$(echo "$out" | count '^kind: CustomResourceDefinition')" = 0 ] && echo 0 || echo 1)"
 
+out=$(t --set integrations.environment.enabled=true --set 'integrations.environment.extraEnv[0].name=X' --set 'integrations.environment.extraEnv[0].value=y')
+check "environment-controller keeps its SITE env" "$(has "$out" "name: kuberik-cluster-info"; echo $?)"
+check "extraEnv appended" "$(has "$out" "name: X$"; echo $?)"
+out=$(t)
+check "release-controller serves metrics" "$([ "$(echo "$out" | count '^ *- --metrics-bind-address=:8443$')" = 2 ] && echo 0 || echo 1)"
+
 helm lint "$CHART" >/dev/null
 check "helm lint" $?
 exit $fail

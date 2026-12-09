@@ -79,6 +79,15 @@ jobs:
           version: v3.16.3
       - name: Lint chart
         run: helm lint chart/kuberik
+      - name: Generated controller templates match the pinned releases
+        # templates/generated/ and files/crds/ come from each controller's
+        # release install.yaml; a hand edit or a stale pin fails here.
+        run: |
+          if hack/set-chart-versions.sh --check >/dev/null 2>&1; then
+            hack/sync-controllers.sh --check
+          else
+            echo "component versions are RELEASE-PLACEHOLDER; nothing to compare"
+          fi
       - name: Render tests
         run: chart/kuberik/tests/render-test.sh
       - name: Render chart (defaults)
@@ -87,7 +96,6 @@ jobs:
         run: |
           helm template kuberik chart/kuberik \
             --set integrations.datadog.enabled=true \
-            --set integrations.prometheus.enabled=true \
             --set integrations.openkruise.enabled=true \
             --set integrations.environment.enabled=true \
             --set dashboard.enabled=true \
