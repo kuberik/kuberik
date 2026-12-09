@@ -2,6 +2,7 @@
 {{- if .Values.integrations.datadog.enabled }}{{ $_ := set $integrationDeployments "datadog" "datadog-controller" }}{{ end }}
 {{- if .Values.integrations.openkruise.enabled }}{{ $_ := set $integrationDeployments "openkruise" "openkruise-controller" }}{{ end }}
 {{- if .Values.integrations.environment.enabled }}{{ $_ := set $integrationDeployments "environment" "environment-controller" }}{{ end }}
+{{- if .Values.integrations.prometheus.enabled }}{{ $_ := set $integrationDeployments "prometheus" "prometheus-controller" }}{{ end }}
 {{- range $key, $deploy := $integrationDeployments }}
 ---
 apiVersion: v1

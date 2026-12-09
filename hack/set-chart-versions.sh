@@ -3,7 +3,7 @@
 #
 #   hack/set-chart-versions.sh --rollout-controller v0.12.0 --release-controller v0.1.0 \
 #     --dashboard v0.10.0 --environment-controller v0.2.0 --datadog-controller v0.2.0 \
-#     --openkruise-controller v0.4.2
+#     --openkruise-controller v0.4.2 --prometheus-controller v0.1.0
 #   hack/set-chart-versions.sh --check      # fail while any RELEASE-PLACEHOLDER remains
 #
 # Between releases every component version in the chart is the literal
@@ -33,12 +33,12 @@ if [ "${1:-}" = "--check" ]; then check; exit 0; fi
 declare -A V=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --rollout-controller|--release-controller|--dashboard|--environment-controller|--datadog-controller|--openkruise-controller)
+    --rollout-controller|--release-controller|--dashboard|--environment-controller|--datadog-controller|--openkruise-controller|--prometheus-controller)
       V["${1#--}"]="${2:?missing value for $1}"; shift 2 ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
-for k in rollout-controller release-controller dashboard environment-controller datadog-controller openkruise-controller; do
+for k in rollout-controller release-controller dashboard environment-controller datadog-controller openkruise-controller prometheus-controller; do
   v="${V[$k]:-}"
   [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "--$k needs a tag like v1.2.3 (got '${v}')" >&2; exit 2; }
 done
@@ -54,9 +54,10 @@ set_tpl dashboard "${V[dashboard]}"
 set_tpl environmentController "${V[environment-controller]}"
 set_tpl datadogController "${V[datadog-controller]}"
 set_tpl openkruiseController "${V[openkruise-controller]}"
+set_tpl prometheusController "${V[prometheus-controller]}"
 
 kz="$root/config/install/kustomization.yaml"
-for c in rollout-controller openkruise-controller datadog-controller environment-controller; do
+for c in rollout-controller openkruise-controller datadog-controller environment-controller prometheus-controller; do
   sed -i -E "s#(kuberik/$c/releases/download/)v[0-9][^/]*#\1${V[$c]}#" "$kz"
 done
 # release-controller: uncomment/refresh the pin once its install.yaml exists

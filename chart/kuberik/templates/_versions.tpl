@@ -6,7 +6,7 @@ process replaces them with the real tags by running, from the repository root:
 
   hack/set-chart-versions.sh --rollout-controller vX.Y.Z --release-controller vX.Y.Z \
     --dashboard vX.Y.Z --environment-controller vX.Y.Z --datadog-controller vX.Y.Z \
-    --openkruise-controller vX.Y.Z
+    --openkruise-controller vX.Y.Z --prometheus-controller vX.Y.Z
 
 which also sets Chart.yaml appVersion (the rollout-controller version) and the pins
 in config/install/kustomization.yaml, and fails if any placeholder remains.
@@ -19,4 +19,5 @@ per-install override.
 {{- define "kuberik.version.dashboard" -}}v0.10.0-rc.6{{- end -}}
 {{- define "kuberik.version.environmentController" -}}v0.2.0-rc.2{{- end -}}
 {{- define "kuberik.version.datadogController" -}}v0.2.0-rc.4{{- end -}}
+{{- define "kuberik.version.prometheusController" -}}v0.1.0-rc.0{{- end -}}
 {{- define "kuberik.version.openkruiseController" -}}v0.5.0-rc.1{{- end -}}

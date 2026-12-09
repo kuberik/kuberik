@@ -109,6 +109,9 @@
         "openkruise": {
           "$ref": "#/definitions/controller"
         },
+        "prometheus": {
+          "$ref": "#/definitions/controller"
+        },
         "environment": {
           "$ref": "#/definitions/controller"
         }

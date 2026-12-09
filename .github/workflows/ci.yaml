@@ -96,6 +96,7 @@ jobs:
         run: |
           helm template kuberik chart/kuberik \
             --set integrations.datadog.enabled=true \
+            --set integrations.prometheus.enabled=true \
             --set integrations.openkruise.enabled=true \
             --set integrations.environment.enabled=true \
             --set dashboard.enabled=true \
