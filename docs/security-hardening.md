@@ -4,9 +4,7 @@ Recommended settings for production Kuberik installs. Each item is opt-in via He
 
 ## Controller security
 
-The chart already ships hardened defaults: non-root user, read-only root filesystem, dropped capabilities, RuntimeDefault seccomp profile, NonRoot pod security. No changes needed if you use the chart.
-
-If you install via kustomize (`kuberik install`) and want to enforce them, copy the security blocks from `chart/kuberik/templates/rollout-controller-deployment.yaml` into a kustomize patch.
+The chart and the kustomize bundle install the same controller manifests: the chart's controller templates are generated from each controller's release `install.yaml`. Every controller runs as non-root with dropped capabilities, no privilege escalation and the RuntimeDefault seccomp profile. To pin a specific UID or add an `fsGroup`, set `podSecurityContext` in the chart values (it replaces each controller's own pod securityContext).
 
 ## RBAC scope
 

@@ -51,7 +51,7 @@ jobs:
               echo 'New component releases available:'
               echo "$REPORT"
               echo ''
-              echo 'Bump the versions in `config/install/kustomization.yaml` and the matching templates in `chart/kuberik/templates/integrations-*.yaml`.'
+              echo 'Pin them with `hack/set-chart-versions.sh`, which updates `config/install/kustomization.yaml` and regenerates the chart's controller templates.'
               echo 'EOF'
             } >> "$GITHUB_OUTPUT"
           fi

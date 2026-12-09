@@ -31,15 +31,20 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- end }}
 {{- end -}}
 
-{{- define "kuberik.rolloutControllerImage" -}}
-{{- $tag := .Values.rolloutController.image.tag -}}
-{{- if not $tag -}}
 {{- /* appVersion is the rollout-controller version; see _versions.tpl for the placeholder rules. */ -}}
+{{- define "kuberik.version.rolloutController" -}}
 {{- if eq .Chart.AppVersion "RELEASE-PLACEHOLDER" -}}
-{{- $tag = .Chart.AppVersion -}}
+{{- .Chart.AppVersion -}}
 {{- else -}}
-{{- $tag = printf "v%s" .Chart.AppVersion -}}
+{{- printf "v%s" .Chart.AppVersion -}}
 {{- end -}}
 {{- end -}}
-{{ printf "%s:%s" .Values.rolloutController.image.repository $tag }}
+
+{{- /*
+Controller image: (list <values image> <pinned version>). image.tag overrides
+the pinned version. Used by the generated controller templates.
+*/ -}}
+{{- define "kuberik.image" -}}
+{{- $image := index . 0 -}}
+{{- printf "%s:%s" $image.repository (default (index . 1) $image.tag) -}}
 {{- end -}}

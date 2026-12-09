@@ -55,13 +55,6 @@ Repo:  https://github.com/kuberik/kuberik
 Integration controllers installed: {{ join ", " $templated }}.
 {{- end }}
 
-{{- if .Values.integrations.prometheus.enabled }}
-
-prometheus-controller has no published release yet. Build and apply from source:
-
-    git clone https://github.com/kuberik/prometheus-controller && cd prometheus-controller && make deploy
-{{- end }}
-
 {{- if .Values.dashboard.enabled }}
 
 rollout-dashboard installed. Expose it (locally) with:

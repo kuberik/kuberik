@@ -55,13 +55,11 @@ networkPolicy:
         matchLabels:
           kubernetes.io/metadata.name: monitoring
 
-# Datadog + Prometheus + environment-controller. Enable openkruise only
+# Datadog + environment-controller. Enable openkruise only
 # if you actually use OpenKruise's strategy types.
 integrations:
   datadog:
     enabled: true
-  prometheus:
-    enabled: false  # no upstream release; install from source if needed
   openkruise:
     enabled: false
   environment:

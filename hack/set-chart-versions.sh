@@ -8,9 +8,9 @@
 #
 # Between releases every component version in the chart is the literal
 # RELEASE-PLACEHOLDER (Chart.yaml appVersion and chart/kuberik/templates/_versions.tpl).
-# This script replaces them all, runs hack/bump-rollout-controller.sh for the
-# rollout-controller (CRDs, appVersion, config/install pin), pins the other
-# controllers in config/install/kustomization.yaml, then runs --check.
+# This script replaces them all, pins config/install/kustomization.yaml, runs
+# hack/sync-controllers.sh to regenerate the controller templates and CRDs from
+# those releases, then runs --check.
 # The chart-release workflow runs --check and refuses to publish on failure.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,7 +43,7 @@ for k in rollout-controller release-controller dashboard environment-controller 
   [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "--$k needs a tag like v1.2.3 (got '${v}')" >&2; exit 2; }
 done
 
-"$root/hack/bump-rollout-controller.sh" "${V[rollout-controller]}"
+sed -i -E "s#^appVersion: .*#appVersion: \"${V[rollout-controller]#v}\"#" "$chart/Chart.yaml"
 
 tpl="$chart/templates/_versions.tpl"
 set_tpl() { # define-name tag
@@ -56,11 +56,12 @@ set_tpl datadogController "${V[datadog-controller]}"
 set_tpl openkruiseController "${V[openkruise-controller]}"
 
 kz="$root/config/install/kustomization.yaml"
-for c in openkruise-controller datadog-controller environment-controller; do
+for c in rollout-controller openkruise-controller datadog-controller environment-controller; do
   sed -i -E "s#(kuberik/$c/releases/download/)v[0-9][^/]*#\1${V[$c]}#" "$kz"
 done
 # release-controller: uncomment/refresh the pin once its install.yaml exists
 sed -i -E "s#^(\s*)\# - (https://github.com/kuberik/release-controller/releases/download/)[^/]+(/install.yaml)#\1- \2${V[release-controller]}\3#; s#(kuberik/release-controller/releases/download/)v[0-9][^/]*#\1${V[release-controller]}#" "$kz"
 
+"$root/hack/sync-controllers.sh"
 check
 echo "Pinned. Review git diff, then run QA against the published images."

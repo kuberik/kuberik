@@ -4,10 +4,6 @@ name: Cut release
 # with hack/release.sh, creating the branch from main first when it does not
 # exist yet. Pushes made with GITHUB_TOKEN start no workflows, so this one
 # dispatches chart-release.yaml on the branch and release.yaml on the tag.
-#
-# GITHUB_TOKEN cannot push workflow files. The first pin of a release line edits
-# ci.yaml (hack/bump-rollout-controller.sh); cut that one locally with
-# hack/release.sh and push it yourself.
 
 on:
   workflow_dispatch:

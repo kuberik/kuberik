@@ -1,0 +1,27 @@
+{{- /*
+Readers: the other components read ReleaseSources and ReleaseSlices through
+the release-controller-reader ClusterRole that release-controller ships (see
+generated/release-controller.yaml). Binding it to a service account that is
+not installed is harmless.
+*/}}
+{{- if .Values.releaseController.enabled }}
+{{- $readers := dict "rollout-controller" "rollout-controller-controller-manager" "rollout-dashboard" "rollout-dashboard" "environment-controller" "environment-controller-manager" }}
+{{- range $name, $sa := $readers }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    {{- include "kuberik.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: release-controller
+  name: release-controller-reader-{{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: release-controller-reader
+subjects:
+- kind: ServiceAccount
+  name: {{ $sa }}
+  namespace: {{ $.Values.namespace }}
+{{- end }}
+{{- end }}

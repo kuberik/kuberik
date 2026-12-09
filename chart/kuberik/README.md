@@ -8,15 +8,19 @@ A Helm chart that installs the Kuberik rollout-controller and optionally the int
 The chart installs:
 
 - 13 CRDs, rendered as chart resources (`templates/crds.yaml` reads `files/crds/`) so `helm upgrade` installs new ones and updates existing ones: Kuberik core (incl. `RolloutDependency` and the manual-approval kinds `ApprovalPolicy`, `ClusterApprovalPolicy`, `RolloutApproval`) + release-controller (`ReleaseSource`, `ReleaseSlice`) + openkruise + environment. They carry `helm.sh/resource-policy: keep`.
-- rollout-controller: ServiceAccount, leader-election Role/RoleBinding, 11 ClusterRoles (incl. `kuberik-rollout-approver`) and 3 ClusterRoleBindings, metrics Service, Deployment.
+- rollout-controller, and release-controller (`releaseController.enabled`, on by default; Rollouts need it for releases), with the release-controller reader bound to the rollout-controller, rollout-dashboard and environment-controller service accounts.
 - On Kubernetes 1.30+, two ValidatingAdmissionPolicies with bindings (see [Manual approvals](#manual-approvals)).
-- release-controller (`releaseController.enabled`, on by default; Rollouts need it for releases): ServiceAccount, leader-election Role/RoleBinding, manager ClusterRole, a reader ClusterRole (aggregated into `view`) and a source-editor ClusterRole (aggregated into `edit`), the reader bound to the rollout-controller, rollout-dashboard and environment-controller service accounts, Deployment.
-- Optional integration controllers (toggle in `values.yaml`):
-  - **datadog-controller** - templated
-  - **openkruise-controller** - templated
-  - **environment-controller** - templated
-  - **prometheus-controller** - no upstream release yet; NOTES tells you to build from source
-- Dashboard toggle prints the kubectl apply line in NOTES until templates are added.
+- Optional integration controllers: datadog-controller, openkruise-controller, environment-controller (`integrations.<name>.enabled`).
+- Optional rollout-dashboard and cluster auth gate.
+
+## How the controller templates are made
+
+Each controller's manifests live in its own repo's `config/` (kubebuilder + kustomize). Its release publishes `install.yaml`, which is `kustomize build config/default` at that tag. `hack/sync-controllers.sh` turns those files into `templates/generated/<controller>.yaml` and `files/crds/`, replacing only the namespace, image, replicas, resources, args, env and pod scheduling fields with values. So `helm install` and `kubectl apply -f install.yaml` give the same controllers.
+
+- Never edit `templates/generated/` or `files/crds/`. Change the controller's `config/`, release it, then pin it with `hack/set-chart-versions.sh`, which reruns the sync.
+- CI runs `hack/sync-controllers.sh --check` and fails when the generated files do not match the pinned releases.
+- Every controller takes the same values: `enabled`, `image`, `replicas`, `resources` (`{}` keeps the controller's own), `extraArgs`, `extraEnv`, `priorityClassName`, `topologySpreadConstraints`. `imagePullSecrets`, `podSecurityContext`, `nodeSelector`, `tolerations` and `affinity` apply to all of them.
+- prometheus-controller has no release yet, so the chart does not install it.
 
 ## Install
 
@@ -57,13 +61,12 @@ helm install kuberik ./chart/kuberik \
 | `rolloutController.image.repository` | `ghcr.io/kuberik/rollout-controller` | Controller image |
 | `rolloutController.image.tag` | _appVersion_ | Image tag override |
 | `rolloutController.replicas` | `1` | Number of controller replicas |
-| `rolloutController.logLevel` | `info` | Controller log level |
 | `releaseController.enabled` | `true` | Install release-controller (reconciles `ReleaseSource` objects that Rollouts reference via `spec.releaseSourceRef`) |
 | `releaseController.image.repository` | `ghcr.io/kuberik/release-controller` | Controller image |
 | `releaseController.image.tag` | _pinned by template_ | Image tag override |
-| `integrations.datadog.enabled` | `false` | Install datadog-controller |
-| `integrations.datadog.existingSecret` | `datadog-credentials` | Secret with `api-key`, `app-key`, `site`, mapped to `DD_API_KEY`/`DD_APP_KEY`/`DD_SITE` (optional refs; `""` to disable) |
-| `integrations.prometheus.enabled` | `false` | Install prometheus-controller |
+| `<controller>.extraArgs` / `.extraEnv` | `[]` | Appended to the manager's args / env, e.g. `rolloutController.extraArgs: [--zap-log-level=debug]` |
+| `<controller>.resources` | `{}` | Requests/limits; empty keeps the controller's own |
+| `integrations.datadog.enabled` | `false` | Install datadog-controller; it reads `DD_API_KEY`/`DD_APP_KEY`/`DD_SITE` from the optional Secret `datadog-credentials` (keys `api-key`, `app-key`, `site`) |
 | `integrations.openkruise.enabled` | `false` | Install openkruise-controller |
 | `integrations.environment.enabled` | `false` | Install environment-controller |
 | `dashboard.enabled` | `false` | Install rollout-dashboard |
@@ -80,7 +83,7 @@ helm install kuberik ./chart/kuberik \
 | `auth.cookieDomain` | _canonicalHost_ | Cookie scope; set a parent domain to share session across subdomains |
 | `auth.gateway.name` | `""` | Gateway the `/oauth2/*` HTTPRoute attaches to |
 | `auth.apiRoutes` | `["^/api/"]` | Paths answered `401` instead of redirected to the IdP, so the dashboard's polling/SSE requests don't start background OIDC flows |
-| `metrics.serviceMonitor.enabled` | `false` | Prometheus Operator ServiceMonitor for the rollout-controller; only rendered when the cluster serves `monitoring.coreos.com/v1` |
+| `metrics.serviceMonitor.enabled` | `false` | Prometheus Operator ServiceMonitor for each installed controller; only rendered when the cluster serves `monitoring.coreos.com/v1` |
 | `dashboard.githubApp.existingSecret` | `github-app-credentials` | Secret with `clientId`/`clientSecret` keys, wired to `GITHUB_APP_CLIENT_ID`/`GITHUB_APP_CLIENT_SECRET` on the dashboard; `""` disables |
 | `networkPolicy.enabled` | `false` | Restrict ingress/egress for the controller pods |
 | `rolloutController.podDisruptionBudget.enabled` | `false` | Emit a PDB (requires replicas > 1) |

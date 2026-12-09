@@ -42,19 +42,19 @@ area/rollout-controller:
 area/datadog:
   - changed-files:
       - any-glob-to-any-file:
-          - chart/kuberik/templates/integrations-datadog.yaml
+          - chart/kuberik/templates/generated/datadog-controller.yaml
           - examples/with-datadog/**
 
 area/openkruise:
   - changed-files:
       - any-glob-to-any-file:
-          - chart/kuberik/templates/integrations-openkruise.yaml
+          - chart/kuberik/templates/generated/openkruise-controller.yaml
           - chart/kuberik/crds/rollouttests.rollout.kuberik.com.yaml
 
 area/environment:
   - changed-files:
       - any-glob-to-any-file:
-          - chart/kuberik/templates/integrations-environment.yaml
+          - chart/kuberik/templates/generated/environment-controller.yaml
           - chart/kuberik/crds/environments.environments.kuberik.com.yaml
           - examples/with-environments/**
 
