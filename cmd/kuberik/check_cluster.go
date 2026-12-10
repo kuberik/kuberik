@@ -378,7 +378,7 @@ func (c *cluster) checkSources(ctx context.Context, r remotes) []finding {
 		if rs.Status.Newest.Revision == "" {
 			out = append(out, finding{fail, scope,
 				fmt.Sprintf("%s: newest release %s has no revision, so GitHub deployments and waves skip it", what, rs.Status.Newest.Tag),
-				"set org.opencontainers.image.revision to the commit SHA on the pushed image (index annotation)"})
+				"set org.opencontainers.image.revision to the commit SHA on the image, as a label or an index annotation"})
 			continue
 		}
 		good++
