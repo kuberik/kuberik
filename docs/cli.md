@@ -153,6 +153,21 @@ kuberik init healthcheck --name webapp-error-rate -n production > hc.yaml
 
 Available kinds: `rollout`, `gate`, `schedule`, `healthcheck`.
 
+### `kuberik init app`
+
+Write every file that deploys one app, ready to commit: a Namespace, a ReleaseSource, a Rollout with a HealthCheck, and a GitRepository with the Flux object the Rollout drives. Nothing is applied to a cluster.
+
+```bash
+kuberik init app hello-world --image ghcr.io/acme/hello-world
+kuberik init app hello-world --image ghcr.io/acme/hello-world --env staging,production
+kuberik init app hello-world --image ghcr.io/acme/hello-world:1.4.0 --helm ./charts/hello-world
+```
+
+- `--kustomize PATH` (default `./deploy`) writes a Kustomization whose `${APP_VERSION}` substitute the Rollout sets; `--helm PATH` writes a HelmRelease whose `image.tag` value it sets.
+- `--tags main` (default) expects CI tags `main-<short sha>-<commit unix time>`; `--tags semver` expects versions such as `1.4.0`, and is picked when `--image` carries a version tag.
+- `--env` takes tiers, earliest first, each optionally with a site and a wave (`production:us-east-1:2`). The shared objects go into a kustomize component and each environment gets an overlay with its Environment; `{env}` in a path is replaced by the tier. `--one-cluster` gives each environment its own namespace.
+- The Git URL is derived from a `ghcr.io/<owner>/<repo>` image; set `--git-url`, `--branch` and `--repo` otherwise. `--dir` (default `kuberik`) is where the files go; existing files are kept unless `--force`.
+
 ### `kuberik tree`
 
 Print a tree of every RolloutGate and HealthCheck that references a Rollout. Useful for spotting which gate is blocking promotion at a glance.

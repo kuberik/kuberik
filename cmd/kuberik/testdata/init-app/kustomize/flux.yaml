@@ -1,0 +1,28 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: hello-world
+  namespace: hello-world
+spec:
+  interval: 1m
+  url: https://github.com/acme/hello-world
+  ref:
+    branch: main
+---
+# The Rollout writes each release's tag to ${APP_VERSION}; use it in the image
+# under ./deploy: ghcr.io/acme/hello-world:${APP_VERSION}
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: hello-world
+  namespace: hello-world
+  annotations:
+    rollout.kuberik.com/substitute.APP_VERSION.from: "hello-world"
+spec:
+  interval: 10m
+  path: ./deploy
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: hello-world
+  targetNamespace: hello-world

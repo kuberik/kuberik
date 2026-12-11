@@ -1,0 +1,27 @@
+# A deploy succeeds once Flux applied it and it stayed healthy for bakeTime.
+apiVersion: kuberik.com/v1alpha1
+kind: HealthCheck
+metadata:
+  name: api
+  namespace: team-api
+  labels:
+    app: api
+  annotations:
+    healthcheck.kuberik.com/helmrelease: "api"
+spec:
+  class: helmrelease
+---
+apiVersion: kuberik.com/v1alpha1
+kind: Rollout
+metadata:
+  name: api
+  namespace: team-api
+spec:
+  releaseSourceRef:
+    name: api
+  bakeTime: 5m
+  deployTimeout: 10m
+  healthCheckSelector:
+    selector:
+      matchLabels:
+        app: api

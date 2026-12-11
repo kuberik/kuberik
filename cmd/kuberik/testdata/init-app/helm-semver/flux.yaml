@@ -1,0 +1,30 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: hello-world
+  namespace: hello-world
+spec:
+  interval: 1m
+  url: https://github.com/acme/hello-world
+  ref:
+    branch: main
+---
+# The Rollout writes each release's tag to spec.values.image.tag.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hello-world
+  namespace: hello-world
+  annotations:
+    rollout.kuberik.com/values.image.tag.from: "hello-world"
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/hello-world
+      sourceRef:
+        kind: GitRepository
+        name: hello-world
+  values:
+    image:
+      repository: ghcr.io/acme/hello-world  # no tag: the Rollout owns it

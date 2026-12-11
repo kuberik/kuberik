@@ -15,7 +15,7 @@ func TestRootCommand(t *testing.T) {
 		"bootstrap",
 	}
 	// Init subkinds the user can pass.
-	for _, sub := range []string{"rollout", "gate", "schedule", "healthcheck"} {
+	for _, sub := range []string{"rollout", "gate", "schedule", "healthcheck", "app"} {
 		if _, _, err := rootCmd.Find([]string{"init", sub}); err != nil {
 			t.Errorf("init %q not registered: %v", sub, err)
 		}

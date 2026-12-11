@@ -1,0 +1,30 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: api
+  namespace: team-api
+spec:
+  interval: 1m
+  url: https://github.com/acme/platform
+  ref:
+    branch: main
+---
+# The Rollout writes each release's tag to spec.values.image.tag.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: api
+  namespace: team-api
+  annotations:
+    rollout.kuberik.com/values.image.tag.from: "api"
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./chart
+      sourceRef:
+        kind: GitRepository
+        name: api
+  values:
+    image:
+      repository: ghcr.io/acme/platform/api  # no tag: the Rollout owns it

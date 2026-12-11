@@ -1,0 +1,27 @@
+# A deploy succeeds once Flux applied it and it stayed healthy for bakeTime.
+apiVersion: kuberik.com/v1alpha1
+kind: HealthCheck
+metadata:
+  name: hello-world
+  namespace: hello-world
+  labels:
+    app: hello-world
+  annotations:
+    healthcheck.kuberik.com/helmrelease: "hello-world"
+spec:
+  class: helmrelease
+---
+apiVersion: kuberik.com/v1alpha1
+kind: Rollout
+metadata:
+  name: hello-world
+  namespace: hello-world
+spec:
+  releaseSourceRef:
+    name: hello-world
+  bakeTime: 5m
+  deployTimeout: 10m
+  healthCheckSelector:
+    selector:
+      matchLabels:
+        app: hello-world
