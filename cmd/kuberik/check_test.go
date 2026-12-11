@@ -419,9 +419,9 @@ func TestKubectlError(t *testing.T) {
 		"Unable to connect to the server: dial tcp: connection refused\nmore detail\n": errors.New("Unable to connect to the server: dial tcp: connection refused"),
 	}
 	for stderr, want := range cases {
-		got := kubectlError(stderr, errors.New("exit status 1"))
+		got := kubectlCheckError(stderr, errors.New("exit status 1"))
 		if got.Error() != want.Error() {
-			t.Errorf("kubectlError(%q) = %v, want %v", stderr, got, want)
+			t.Errorf("kubectlCheckError(%q) = %v, want %v", stderr, got, want)
 		}
 	}
 }
