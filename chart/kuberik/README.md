@@ -75,8 +75,11 @@ helm install kuberik ./chart/kuberik \
 | `dashboard.gateway.hostname` | `""` | Hostname the dashboard serves at |
 | `dashboard.gateway.auth` | `false` | Gate the HTTPRoute with the shared `auth` block via a SecurityPolicy |
 | `auth.enabled` | `false` | Install the cluster-level oauth2-proxy auth gate in its own namespace |
-| `auth.oidc.issuerUrl` | `""` | OIDC discovery URL of your IdP |
-| `auth.oidc.clientId` | `kuberik-cluster` | OAuth2 client id; also configure as kube-apiserver `--oidc-client-id` |
+| `auth.oidc.issuerUrl` | `""` | OIDC discovery URL of your IdP. When set, the dashboard requires sign-in and calls Kubernetes as the user via impersonation |
+| `auth.oidc.clientId` | `kuberik-cluster` | OAuth2 client id; the dashboard accepts only ID tokens with this audience |
+| `auth.oidc.usernameClaim` | `email` | Claim impersonated as the Kubernetes username |
+| `auth.oidc.groupsClaim` | `groups` | Claim impersonated as the Kubernetes groups |
+| `auth.oidc.usernamePrefix` / `groupsPrefix` | `""` | Prepended to the username / each group (`system:` names are always refused) |
 | `auth.canonicalHost` | `""` | Host that owns the OAuth2 callback (`/oauth2/callback`) |
 | `auth.cookieDomain` | _canonicalHost_ | Cookie scope; set a parent domain to share session across subdomains |
 | `auth.gateway.name` | `""` | Gateway the `/oauth2/*` HTTPRoute attaches to |
@@ -164,7 +167,7 @@ This also deletes every `Rollout`, `RolloutGate`, `HealthCheck`, `RolloutTest`, 
 
 ### OIDC-gated dashboard (Gateway API)
 
-Put the dashboard behind your OIDC provider via a shared oauth2-proxy in `auth-system`. Same audience works for kube-apiserver, so every dashboard action runs as the logged-in user under RBAC.
+Put the dashboard behind your OIDC provider via a shared oauth2-proxy in `auth-system`. The dashboard verifies the user's ID token itself and calls Kubernetes as that user through impersonation, so every dashboard action runs under the user's RBAC. kube-apiserver needs no OIDC flags.
 
 ```yaml {filename="auth-values.yaml"}
 dashboard:
@@ -190,8 +193,7 @@ auth:
     namespace: envoy-gateway-system
 ```
 
-Set kube-apiserver flags:
-`--oidc-issuer-url=https://idp.example.com --oidc-client-id=kuberik-cluster --oidc-username-claim=email`
+Bind RBAC to the token's `email` (kind `User`) and `groups` (kind `Group`). The chart grants the dashboard service account `impersonate` on users and groups (ClusterRole `rollout-dashboard-impersonate`): that account can act as any user, so treat it like an admin credential.
 
 To gate another service later, add its namespace to `auth.allowedConsumerNamespaces` and apply a `SecurityPolicy` in that namespace pointing at `oauth2-proxy.auth-system:4180`.
 

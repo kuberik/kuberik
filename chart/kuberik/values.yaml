@@ -248,12 +248,33 @@ auth:
   resources:
     requests: { cpu: 10m, memory: 64Mi }
     limits:   { cpu: 200m, memory: 128Mi }
-  # OIDC client config. The same clientId should also be configured as
-  # kube-apiserver's --oidc-client-id so the dashboard's id_token authenticates
-  # against both oauth2-proxy and the API server with one audience.
+  # OIDC client config, shared by oauth2-proxy (sign-in) and the dashboard.
+  #
+  # When issuerUrl is set the dashboard requires sign-in: it verifies each
+  # request's ID token itself (signature, issuer, audience = clientId, expiry)
+  # and calls Kubernetes as its service account impersonating the user and
+  # groups from the token. kube-apiserver needs no --oidc-* flags. The chart
+  # then grants the dashboard service account `impersonate` on users and
+  # groups. Write RoleBindings for the usernames and groups exactly as the
+  # claims below produce them (prefixes included).
+  #
+  # issuerUrl and clientId must be the same on every cluster: a hub forwards
+  # the signed-in user's token to spoke dashboards, which verify it again. A
+  # spoke dashboard only reached by its hub needs issuerUrl/clientId but not
+  # auth.enabled (oauth2-proxy).
   oidc:
     issuerUrl: ""              # e.g. https://your-idp.example.com
     clientId: kuberik-cluster
+    # Claim the dashboard impersonates as the Kubernetes username. email is
+    # only accepted when the token's email_verified is not false.
+    usernameClaim: email
+    # Claim holding the user's groups (a list or a single string). With no
+    # such claim, the user is impersonated without groups.
+    groupsClaim: groups
+    # Prepended to the username / every group, e.g. "oidc:". Usernames and
+    # groups starting with "system:" are always refused.
+    usernamePrefix: ""
+    groupsPrefix: ""
     # Either set clientSecret inline (NOT recommended for production - it
     # ends up in the rendered manifest) or point to an existing Secret with
     # `client-secret` and `cookie-secret` keys.

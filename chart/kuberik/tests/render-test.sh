@@ -59,4 +59,15 @@ check "createNamespace=true renders the Namespace" "$(has "$out" '^kind: Namespa
 
 helm lint "$CHART" >/dev/null
 check "helm lint" $?
+# Sign-in: impersonation RBAC and env only when an issuer is set.
+out=$(t --set dashboard.enabled=true)
+check "no issuer: no impersonate role" "$([ "$(echo "$out" | count 'rollout-dashboard-impersonate')" = 0 ] && echo 0 || echo 1)"
+check "no issuer: no AUTH_OIDC env" "$([ "$(echo "$out" | count 'AUTH_OIDC_')" = 0 ] && echo 0 || echo 1)"
+out=$(t --set dashboard.enabled=true --set auth.oidc.issuerUrl=https://idp.example.com --set auth.oidc.groupsPrefix=oidc:)
+check "issuer: impersonate role, binding, roleRef" "$([ "$(echo "$out" | count '^  name: rollout-dashboard-impersonate$')" = 3 ] && echo 0 || echo 1)"
+check "issuer: impersonate only users and groups" "$(echo "$out" | awk '/name: rollout-dashboard-impersonate$/{f=1} f&&/serviceaccounts/{bad=1} /^---/{f=0} END{exit bad}'; echo $?)"
+check "issuer: env wired" "$(has "$out" 'value: "https://idp.example.com"'; echo $?)"
+check "issuer: client id is the audience" "$(has "$out" 'value: "kuberik-cluster"'; echo $?)"
+check "issuer: groups prefix" "$(has "$out" 'value: "oidc:"'; echo $?)"
+
 exit $fail
