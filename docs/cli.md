@@ -50,10 +50,10 @@ sudo install bin/kuberik /usr/local/bin/
 
 ### `kuberik bootstrap`
 
-One-shot first-time install: Flux core (source, kustomize, image-reflector) followed by Kuberik.
+One-shot first-time install: Flux (source, kustomize, helm and notification controllers) followed by Kuberik's rollout-controller and release-controller. Flux's image automation controllers are left out: Kuberik reads releases from a ReleaseSource.
 
 ```bash
-kuberik bootstrap            # Flux core + Kuberik core
+kuberik bootstrap            # Flux + Kuberik core
 kuberik bootstrap --all      # + all integration controllers
 kuberik bootstrap --flux=false   # Kuberik only (Flux already installed)
 ```
@@ -63,7 +63,7 @@ kuberik bootstrap --flux=false   # Kuberik only (Flux already installed)
 Install Kuberik on the cluster the current kubeconfig points at.
 
 ```bash
-# Core controller only
+# Core controllers only (rollout-controller, release-controller)
 kuberik install
 
 # Core + all integration controllers

@@ -62,7 +62,7 @@ Source: [kuberik/prometheus-controller](https://github.com/kuberik/prometheus-co
 
 ### environment-controller
 
-Watches `Environment` resources and reports deployment status to the GitHub Deployments API. Also manages environment relationships (After, Parallel) and automatically creates `RolloutGate` resources.
+Watches `Environment` resources and reports deployment status to the GitHub Deployments API. Orders environments by tier (`dev`, `test`, `staging`, `prod`) and by wave within a tier, and creates a `RolloutGate` that allows only the releases the earlier tier baked.
 
 Source: [kuberik/environment-controller](https://github.com/kuberik/environment-controller)
 

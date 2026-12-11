@@ -3,10 +3,14 @@
 # Namespace where the rollout-controller is installed.
 namespace: kuberik-system
 
-# Have the chart emit the Namespace manifest. Set to false if you use
-# `helm install --create-namespace` (helm owns the namespace then) or
-# if the namespace is managed outside the chart.
-createNamespace: true
+# Have the chart emit and own the Namespace manifest, with the Pod Security
+# labels below. Off by default so `helm install --create-namespace` works as
+# is (helm creates the namespace then). Set true to let the chart own it, as
+# values-production.yaml does; the release record must then live in another,
+# existing namespace such as `default`. A release whose chart already owns the
+# namespace must keep this true: the chart refuses to drop it on upgrade,
+# because Helm would delete the namespace and everything in it.
+createNamespace: false
 
 # Pod Security Admission labels applied to the chart-managed Namespace.
 # All three modes (enforce/audit/warn) accept "privileged", "baseline",
@@ -238,7 +242,7 @@ auth:
   createNamespace: true
   image:
     repository: quay.io/oauth2-proxy/oauth2-proxy
-    tag: v7.7.1
+    tag: v7.15.6
     pullPolicy: IfNotPresent
   replicas: 1
   resources:

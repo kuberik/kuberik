@@ -29,23 +29,21 @@ Each controller's manifests live in its own repo's `config/` (kubebuilder + kust
 helm repo add kuberik https://kuberik.github.io/kuberik
 helm repo update
 helm install kuberik kuberik/kuberik \
-  --namespace kuberik-system --create-namespace \
-  --set createNamespace=false
+  --namespace kuberik-system --create-namespace
 ```
 
 ### OCI registry (Helm 3.8+)
 
 ```bash
 helm install kuberik oci://ghcr.io/kuberik/charts/kuberik \
-  --namespace kuberik-system --create-namespace \
-  --set createNamespace=false
+  --namespace kuberik-system --create-namespace
 ```
 
 ### From this directory directly
 
 ```bash
 helm install kuberik ./chart/kuberik \
-  --namespace kuberik-system
+  --namespace kuberik-system --create-namespace
 ```
 
 ## Values
@@ -87,7 +85,7 @@ helm install kuberik ./chart/kuberik \
 | `dashboard.githubApp.existingSecret` | `github-app-credentials` | Secret with `clientId`/`clientSecret` keys, wired to `GITHUB_APP_CLIENT_ID`/`GITHUB_APP_CLIENT_SECRET` on the dashboard; `""` disables |
 | `networkPolicy.enabled` | `false` | Restrict ingress/egress for the controller pods |
 | `rolloutController.podDisruptionBudget.enabled` | `false` | Emit a PDB (requires replicas > 1) |
-| `createNamespace` | `true` | Have the chart create the Namespace. Set false when using `helm install --create-namespace` |
+| `createNamespace` | `false` | Have the chart create and own the Namespace (with the Pod Security labels). Leave false with `helm install --create-namespace`; `values-production.yaml` sets it true |
 
 See [values.yaml](values.yaml) for the full schema.
 
@@ -211,18 +209,21 @@ helm install kuberik ./chart/kuberik \
 
 ### `namespaces "kuberik-system" already exists` during install
 
-You used `helm install --create-namespace` while the chart also tried to create the namespace. Pick one:
+You set `createNamespace=true` and also passed `helm install --create-namespace`. Pick one:
 
 ```bash
-# A) Let helm own the namespace
+# A) Let helm own the namespace (the default)
 helm install kuberik ./chart/kuberik \
-  --namespace kuberik-system --create-namespace \
-  --set createNamespace=false
+  --namespace kuberik-system --create-namespace
 
-# B) Let the chart own the namespace
+# B) Let the chart own the namespace; the release record lives in default
 helm install kuberik ./chart/kuberik \
-  --namespace kuberik-system
+  --namespace default --set createNamespace=true
 ```
+
+### `createNamespace is false, but the chart owns namespace ...` during upgrade
+
+The release was installed with the chart owning the namespace, which was the default before chart 0.10.0. Upgrading with `createNamespace=false` would make Helm delete the namespace and everything in it, so the chart refuses. Keep the chart's ownership: add `createNamespace: true` to your values.
 
 ### `helm test` pod can't list deployments
 

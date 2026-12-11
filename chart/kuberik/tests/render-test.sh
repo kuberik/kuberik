@@ -52,6 +52,11 @@ check "extraEnv appended" "$(has "$out" "name: X$"; echo $?)"
 out=$(t)
 check "release-controller serves metrics" "$([ "$(echo "$out" | count '^ *- --metrics-bind-address=:8443$')" = 2 ] && echo 0 || echo 1)"
 
+out=$(t)
+check "default renders no Namespace (helm --create-namespace owns it)" "$([ "$(echo "$out" | count '^kind: Namespace$')" = 0 ] && echo 0 || echo 1)"
+out=$(t --set createNamespace=true)
+check "createNamespace=true renders the Namespace" "$(has "$out" '^kind: Namespace$'; echo $?)"
+
 helm lint "$CHART" >/dev/null
 check "helm lint" $?
 exit $fail

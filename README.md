@@ -70,14 +70,12 @@ kubectl apply --server-side -k https://github.com/kuberik/kuberik/config/install
 helm repo add kuberik https://kuberik.github.io/kuberik
 helm install kuberik kuberik/kuberik \
   --namespace kuberik-system --create-namespace \
-  --set createNamespace=false \
   --set integrations.datadog.enabled=true \
   --set integrations.openkruise.enabled=true \
   --set integrations.environment.enabled=true
 # or, with Helm (OCI registry, Helm 3.8+)
 helm install kuberik oci://ghcr.io/kuberik/charts/kuberik \
-  --namespace kuberik-system --create-namespace \
-  --set createNamespace=false
+  --namespace kuberik-system --create-namespace
 ```
 
 See the [chart README](chart/kuberik/README.md) for the full values reference.
@@ -126,7 +124,7 @@ graph TD
 | [rollout-controller](https://github.com/kuberik/rollout-controller) | Core controller. Manages Rollout, RolloutGate, HealthCheck, and RolloutSchedule CRDs. |
 | [rollout-dashboard](https://github.com/kuberik/rollout-dashboard) | Web UI for visualizing rollout status across namespaces. |
 | [datadog-controller](https://github.com/kuberik/datadog-controller) | Creates kuberik HealthCheck resources from DatadogMonitor status. |
-| [environment-controller](https://github.com/kuberik/environment-controller) | Reports deployment status to GitHub Deployments API; manages environment relationships. |
+| [environment-controller](https://github.com/kuberik/environment-controller) | Reports deployment status to GitHub Deployments API; orders promotion by tier and wave. |
 | [openkruise-controller](https://github.com/kuberik/openkruise-controller) | Integrates OpenKruise advanced rollout strategies with the Kuberik gate system. |
 | [prometheus-controller](https://github.com/kuberik/prometheus-controller) | Creates HealthCheck resources from Prometheus alert and query results. |
 

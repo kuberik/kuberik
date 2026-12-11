@@ -9,8 +9,7 @@ brew install kuberik/tap/kuberik              # CLI
 kuberik bootstrap                             # Flux + Kuberik core
 kuberik bootstrap --all                       # + all integrations
 helm install kuberik kuberik/kuberik \
-  -n kuberik-system --create-namespace \
-  --set createNamespace=false
+  -n kuberik-system --create-namespace
 ```
 
 ## CRDs at a glance

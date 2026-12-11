@@ -1,21 +1,21 @@
-# Multi-environment promotion: production proceeds only after staging.
+# Multi-environment promotion: production deploys only releases staging baked.
 #
-# environment-controller reads each Environment's `relationship` and
-# creates a RolloutGate on the downstream Rollout that closes until
-# the upstream Environment reports a successful deployment via the
-# configured backend (GitHub Deployments in this example).
+# spec.environment is the tier. Tiers have a fixed order (dev, test, staging,
+# prod), so production waits for staging without any extra field. Every
+# Environment of one app uses the same spec.name. The clusters coordinate
+# through GitHub deployments on the configured repository.
 #
 # Requires environment-controller installed (helm: integrations.environment.enabled=true).
 ---
 apiVersion: environments.kuberik.com/v1alpha1
 kind: Environment
 metadata:
-  name: staging
+  name: my-app-staging
   namespace: staging
 spec:
   rolloutRef:
     name: my-app
-  name: my-app-staging
+  name: my-app             # same in every tier
   environment: staging
   backend:
     type: github
@@ -25,18 +25,14 @@ spec:
 apiVersion: environments.kuberik.com/v1alpha1
 kind: Environment
 metadata:
-  name: production
+  name: my-app-production
   namespace: production
 spec:
   rolloutRef:
     name: my-app
-  name: my-app-production
+  name: my-app
   environment: production
   backend:
     type: github
     project: myorg/my-app
     secret: github-token
-  # Production proceeds only after staging finishes deploying.
-  relationship:
-    type: After
-    environment: staging
