@@ -1,3 +1,19 @@
+{{- if and .Values.namespace (not .Values.createNamespace) }}
+{{- /*
+Before chart 0.10.0 createNamespace defaulted to true. A release that let the
+chart own the namespace and upgrades with the new default would have Helm
+delete the namespace, and every Secret and controller in it. Refuse instead.
+lookup returns nothing under `helm template` and `--dry-run`, so this only
+fires against a live cluster.
+*/}}
+{{- $ns := lookup "v1" "Namespace" "" .Values.namespace }}
+{{- if $ns }}
+{{- $ann := $ns.metadata.annotations | default dict }}
+{{- if and (eq (get $ann "meta.helm.sh/release-name") .Release.Name) (eq (get $ann "meta.helm.sh/release-namespace") .Release.Namespace) }}
+{{- fail (printf "createNamespace is false, but the chart owns namespace %q in this release; upgrading would delete it and everything in it. Set createNamespace: true to keep it (the default changed to false in chart 0.10.0)." .Values.namespace) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if and .Values.namespace .Values.createNamespace }}
 apiVersion: v1
 kind: Namespace

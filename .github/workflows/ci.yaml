@@ -140,7 +140,7 @@ jobs:
             --components=source-controller,kustomize-controller,image-reflector-controller \
             --network-policy=false
       - name: Install chart (${{ matrix.profile }})
-        # Use --create-namespace and disable the chart's namespace template
+        # Use --create-namespace with the chart's default createNamespace=false
         # so the two do not collide. The "integrations" profile enables
         # datadog, openkruise, environment, and dashboard so all
         # vendored deployments are exercised on a kind cluster.
@@ -154,7 +154,6 @@ jobs:
           fi
           helm install kuberik chart/kuberik \
             --namespace kuberik-system --create-namespace \
-            --set createNamespace=false \
             $CHART_TEST_IMAGE_FLAGS \
             $extra_flags \
             --wait --timeout 5m
@@ -261,7 +260,6 @@ jobs:
         run: |
           helm upgrade kuberik chart/kuberik \
             --namespace kuberik-system \
-            --set createNamespace=false \
             $CHART_TEST_IMAGE_FLAGS \
             --wait --timeout 3m
       - name: Verify the upgrade brought the CRDs along

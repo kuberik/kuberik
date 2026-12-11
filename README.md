@@ -70,14 +70,12 @@ kubectl apply --server-side -k https://github.com/kuberik/kuberik/config/install
 helm repo add kuberik https://kuberik.github.io/kuberik
 helm install kuberik kuberik/kuberik \
   --namespace kuberik-system --create-namespace \
-  --set createNamespace=false \
   --set integrations.datadog.enabled=true \
   --set integrations.openkruise.enabled=true \
   --set integrations.environment.enabled=true
 # or, with Helm (OCI registry, Helm 3.8+)
 helm install kuberik oci://ghcr.io/kuberik/charts/kuberik \
-  --namespace kuberik-system --create-namespace \
-  --set createNamespace=false
+  --namespace kuberik-system --create-namespace
 ```
 
 See the [chart README](chart/kuberik/README.md) for the full values reference.
