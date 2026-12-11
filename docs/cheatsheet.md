@@ -52,8 +52,8 @@ kuberik check                        # CRDs + controller pods
 kuberik get rollouts|gates|healthchecks [-A]
 kuberik describe rollout|gate|healthcheck NAME
 kuberik tree ROLLOUT                 # gates + healthchecks tree
-kuberik approve GATE                 # spec.passing=true
-kuberik reject GATE                  # spec.passing=false
+kuberik approve ROLLOUT VERSION      # create a RolloutApproval
+kuberik reject ROLLOUT VERSION       # delete that RolloutApproval
 kuberik suspend ROLLOUT
 kuberik resume ROLLOUT
 kuberik logs [-f] [--tail N]

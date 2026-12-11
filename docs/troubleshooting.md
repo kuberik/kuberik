@@ -22,7 +22,7 @@ Check, in order:
    kuberik get gates -n <namespace>
    kubectl describe rollout <name> -n <namespace>
    ```
-   The `Promoting` condition lists the blocking gate by name. Approve it with `kuberik approve <gate>` if appropriate.
+   The `Promoting` condition lists the blocking gate by name. If it is an approval gate, approve the build with `kuberik approve <rollout> <version>` if appropriate.
 
 4. **No HealthCheck is unhealthy.**
    ```bash
@@ -75,7 +75,7 @@ Common causes:
 
 ## Manual approval gate keeps re-blocking
 
-If `kuberik approve <gate>` is overridden right after you run it, a `RolloutSchedule` is probably reconciling the gate back to its scheduled value. Check:
+If a gate you set to passing by hand is overridden right after you change it, a `RolloutSchedule` is probably reconciling the gate back to its scheduled value. Check:
 
 ```bash
 kubectl get rolloutschedule -A

@@ -24,12 +24,12 @@ Install the [Kuberik CLI](https://github.com/kuberik/kuberik) on Linux, macOS, o
 
 ## Examples
 
-### Approve a gate from CI
+### Approve a build from CI
 
 ```yaml
 - uses: kuberik/kuberik/action@main
 - uses: azure/setup-kubectl@v4
-- run: kuberik approve my-app-approval -n production
+- run: kuberik approve my-app 1.4.0 -n production
 ```
 
 ### Install Kuberik on a kind cluster for integration tests

@@ -18,13 +18,7 @@ spec:
   passing: false
 ```
 
-Flip it to passing with the CLI:
-
-```bash
-kuberik approve my-app-approval -n production
-```
-
-Or directly with `kubectl`:
+Flip it to passing with `kubectl`:
 
 ```bash
 kubectl patch rolloutgate my-app-approval -n production \
