@@ -61,4 +61,19 @@ Integration controllers installed: {{ join ", " $templated }}.
 rollout-dashboard installed. Expose it (locally) with:
 
     kubectl port-forward -n {{ .Values.namespace }} svc/rollout-dashboard 8080
+{{- if .Values.auth.oidc.issuerUrl }}
+
+Sign-in is on ({{ .Values.auth.oidc.issuerUrl }}). The dashboard verifies each
+user's ID token and calls Kubernetes as that user through impersonation;
+kube-apiserver needs no --oidc-* flags. RBAC subjects are the token's
+{{ .Values.auth.oidc.usernameClaim | default "email" }} claim{{ with .Values.auth.oidc.usernamePrefix }} prefixed with {{ . | quote }}{{ end }} (kind: User) and its
+{{ .Values.auth.oidc.groupsClaim | default "groups" }} claim{{ with .Values.auth.oidc.groupsPrefix }} prefixed with {{ . | quote }}{{ end }} (kind: Group). Without sign-in, use the dashboard only
+behind a private network: every request runs as its service account.
+
+Upgrading from 0.9 or earlier: the dashboard no longer sends user tokens to
+kube-apiserver. It needs the rollout-dashboard-impersonate ClusterRole this
+chart now adds, and existing RoleBindings keep working only if they name users
+and groups exactly as above (apiserver --oidc-username-prefix and
+--oidc-groups-prefix map to usernamePrefix and groupsPrefix).
+{{- end }}
 {{- end }}

@@ -112,6 +112,43 @@ subjects:
   - kind: ServiceAccount
     name: rollout-dashboard
     namespace: {{ .Values.namespace }}
+{{- if .Values.auth.oidc.issuerUrl }}
+---
+# Sign-in is on: the dashboard calls Kubernetes as the signed-in user via
+# impersonation. This lets the service account act as ANY user or group
+# (not service accounts), so whoever controls this account or the issuer's
+# signing keys can act as anyone, the same trust Flux Operator's Web UI asks
+# for. Kubernetes cannot narrow impersonate by name for unknown users.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-impersonate
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - users
+      - groups
+    verbs:
+      - impersonate
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-impersonate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-impersonate
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: {{ .Values.namespace }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -175,6 +212,27 @@ spec:
                   name: kuberik-cluster-info
                   key: insecureSkipTLSVerify
                   optional: true
+            {{- with .Values.auth.oidc }}
+            {{- if .issuerUrl }}
+            # Sign-in: verify ID tokens, impersonate the user.
+            - name: AUTH_OIDC_ISSUER_URL
+              value: {{ .issuerUrl | quote }}
+            - name: AUTH_OIDC_CLIENT_ID
+              value: {{ .clientId | quote }}
+            - name: AUTH_OIDC_USERNAME_CLAIM
+              value: {{ .usernameClaim | default "email" | quote }}
+            - name: AUTH_OIDC_GROUPS_CLAIM
+              value: {{ .groupsClaim | default "groups" | quote }}
+            {{- with .usernamePrefix }}
+            - name: AUTH_OIDC_USERNAME_PREFIX
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .groupsPrefix }}
+            - name: AUTH_OIDC_GROUPS_PREFIX
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with (dig "githubApp" "existingSecret" "" .Values.dashboard) }}
             # GitHub App user-authorization (commit changelists). Keys:
             # clientId, clientSecret.
