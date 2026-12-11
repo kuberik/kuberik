@@ -68,6 +68,9 @@ helm install kuberik ./chart/kuberik \
 | `integrations.openkruise.enabled` | `false` | Install openkruise-controller |
 | `integrations.environment.enabled` | `false` | Install environment-controller |
 | `dashboard.enabled` | `false` | Install rollout-dashboard |
+| `dashboard.allowAnonymous` | `false` | Without sign-in the dashboard is read-only; `true` lets anyone who reaches it act as its service account (adds the narrow ClusterRole `rollout-dashboard-anonymous-write`). Ignored with sign-in |
+| `dashboard.extraReadRules` | `[]` | Extra rules for `rollout-dashboard-view`, for inventory kinds outside the built-in list |
+| `dashboard.registrySecretNames` | `[]` | Registry pull Secret names the dashboard may `get` in any namespace, to list private tags |
 | `dashboard.ingress.enabled` | `false` | Expose the dashboard via a `networking.k8s.io` Ingress |
 | `dashboard.ingress.host` | `""` | Required when ingress is enabled |
 | `dashboard.gateway.enabled` | `false` | Expose the dashboard via a Gateway API HTTPRoute (alternative to `ingress`) |
@@ -194,6 +197,12 @@ auth:
 ```
 
 Bind RBAC to the token's `email` (kind `User`) and `groups` (kind `Group`). The chart grants the dashboard service account `impersonate` on users and groups (ClusterRole `rollout-dashboard-impersonate`): that account can act as any user, so treat it like an admin credential.
+
+### Dashboard access without sign-in
+
+Without `auth.oidc.issuerUrl` every request runs as the dashboard's service account, so the dashboard is read-only: it shows every rollout to anyone who reaches it and refuses every action with `403`. Set `dashboard.allowAnonymous: true` to allow actions anyway, on a private network only. The install notes warn when an Ingress or HTTPRoute exposes the dashboard without sign-in.
+
+The service account never reads Secrets and holds no write rights of its own. `rollout-dashboard-view` names what it reads: the kuberik and Flux API groups, pods, logs, events, nodes and the workload kinds Flux inventories usually list. With sign-in, other kinds in an inventory are read as the signed-in user; without it, add them with `dashboard.extraReadRules`. To list tags from a private registry, name its pull Secret in `dashboard.registrySecretNames`.
 
 To gate another service later, add its namespace to `auth.allowedConsumerNamespaces` and apply a `SecurityPolicy` in that namespace pointing at `oauth2-proxy.auth-system:4180`.
 

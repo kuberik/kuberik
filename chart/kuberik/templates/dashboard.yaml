@@ -28,20 +28,13 @@ metadata:
   name: rollout-dashboard
   namespace: {{ .Values.namespace }}
 ---
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  labels:
-    app: rollout-dashboard
-  name: rollout-dashboard-rollouts-patch
-rules:
-  - apiGroups:
-      - rollouts.kruise.io
-    resources:
-      - rollouts/status
-    verbs:
-      - patch
----
+# What the dashboard's service account reads. Every kind is named: no */*, and
+# never Secrets (registry pull Secrets only by name, below). The kuberik and
+# Flux groups are whole groups (their objects reference Secrets, never hold
+# them); the rest are the kinds the dashboard shows itself (pods, logs,
+# events, nodes) plus the workload kinds Flux inventories commonly list.
+# With sign-in, other inventory kinds are read as the signed-in user; without
+# it, add them with dashboard.extraReadRules.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -50,9 +43,126 @@ metadata:
   name: rollout-dashboard-view
 rules:
   - apiGroups:
-      - '*'
+      - kuberik.com
+      - environments.kuberik.com
+      - rollout.kuberik.com
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - image.toolkit.fluxcd.io
     resources:
       - '*'
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - rollouts.kruise.io
+    resources:
+      - rollouts
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - pods/log
+      - events
+      - namespaces
+      - nodes
+      - services
+      - endpoints
+      - configmaps
+      - serviceaccounts
+      - persistentvolumeclaims
+      - replicationcontrollers
+      - resourcequotas
+      - limitranges
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - events.k8s.io
+    resources:
+      - events
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - apps
+    resources:
+      - deployments
+      - replicasets
+      - statefulsets
+      - daemonsets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - batch
+    resources:
+      - jobs
+      - cronjobs
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - autoscaling
+    resources:
+      - horizontalpodautoscalers
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - policy
+    resources:
+      - poddisruptionbudgets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - networking.k8s.io
+    resources:
+      - ingresses
+      - networkpolicies
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - gateways
+      - httproutes
+      - grpcroutes
+      - referencegrants
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - rbac.authorization.k8s.io
+    resources:
+      - roles
+      - rolebindings
+      - clusterroles
+      - clusterrolebindings
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
     verbs:
       - get
       - list
@@ -67,36 +177,9 @@ rules:
       - kuberik-rolloutapproval-by
     verbs:
       - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  labels:
-    app: rollout-dashboard
-  name: rollout-dashboard
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: rollout-controller-manager-role
-subjects:
-  - kind: ServiceAccount
-    name: rollout-dashboard
-    namespace: {{ .Values.namespace }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  labels:
-    app: rollout-dashboard
-  name: rollout-dashboard-rollouts-patch
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: rollout-dashboard-rollouts-patch
-subjects:
-  - kind: ServiceAccount
-    name: rollout-dashboard
-    namespace: {{ .Values.namespace }}
+  {{- with .Values.dashboard.extraReadRules }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -112,6 +195,123 @@ subjects:
   - kind: ServiceAccount
     name: rollout-dashboard
     namespace: {{ .Values.namespace }}
+{{- with .Values.dashboard.registrySecretNames }}
+---
+# Registry pull Secrets of private release sources, by name in every
+# namespace, so the version picker can list private tags. get only: the
+# dashboard never lists or watches Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-registry-secrets
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-registry-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-registry-secrets
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: {{ $.Values.namespace }}
+{{- end }}
+{{- if and .Values.dashboard.allowAnonymous (not .Values.auth.oidc.issuerUrl) }}
+---
+# dashboard.allowAnonymous without sign-in: anyone who reaches the dashboard
+# acts as its service account. Exactly the writes its actions make, nothing
+# else (with sign-in, writes run as the signed-in user instead and this role
+# is not rendered).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-anonymous-write
+rules:
+  # pin, change version, force deploy, bypass gates, retry, unblock
+  - apiGroups:
+      - kuberik.com
+    resources:
+      - rollouts
+    verbs:
+      - patch
+  # mark successful, retry (reset bake status and health checks)
+  - apiGroups:
+      - kuberik.com
+    resources:
+      - rollouts/status
+      - healthchecks/status
+    verbs:
+      - update
+  # approve and revoke
+  - apiGroups:
+      - kuberik.com
+    resources:
+      - rolloutapprovals
+    verbs:
+      - create
+      - delete
+  # approve on a legacy approval gate (spec.allowedVersions); reconcile the
+  # release source
+  - apiGroups:
+      - kuberik.com
+    resources:
+      - rolloutgates
+      - releasesources
+    verbs:
+      - update
+  # reconcile (reconcile.fluxcd.io/requestedAt)
+  - apiGroups:
+      - kustomize.toolkit.fluxcd.io
+    resources:
+      - kustomizations
+    verbs:
+      - update
+  - apiGroups:
+      - source.toolkit.fluxcd.io
+    resources:
+      - ocirepositories
+    verbs:
+      - update
+  # continue an OpenKruise canary step
+  - apiGroups:
+      - rollouts.kruise.io
+    resources:
+      - rollouts/status
+    verbs:
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: rollout-dashboard
+  name: rollout-dashboard-anonymous-write
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: rollout-dashboard-anonymous-write
+subjects:
+  - kind: ServiceAccount
+    name: rollout-dashboard
+    namespace: {{ .Values.namespace }}
+{{- end }}
 {{- if .Values.auth.oidc.issuerUrl }}
 ---
 # Sign-in is on: the dashboard calls Kubernetes as the signed-in user via
@@ -232,6 +432,11 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
+            {{- end }}
+            {{- if and .Values.dashboard.allowAnonymous (not .Values.auth.oidc.issuerUrl) }}
+            # No sign-in: actions run as the service account for anyone.
+            - name: ALLOW_ANONYMOUS_WRITES
+              value: "true"
             {{- end }}
             {{- with (dig "githubApp" "existingSecret" "" .Values.dashboard) }}
             # GitHub App user-authorization (commit changelists). Keys:

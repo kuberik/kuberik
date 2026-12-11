@@ -83,4 +83,48 @@ out=$(t --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set 
 check "ingress without auth: 1 Ingress, no auth annotations" "$([ "$(echo "$out" | count '^kind: Ingress$')" = 1 ] && [ "$(echo "$out" | count 'auth-url')" = 0 ] && echo 0 || echo 1)"
 check "auth without gateway or ingress auth fails" "$(t $ING >/dev/null 2>&1; [ $? -ne 0 ] && echo 0 || echo 1)"
 
+# notes ARGS...: NOTES.txt as rendered with ARGS. helm template skips
+# NOTES.txt, so a scratch copy of the chart renders it into a ConfigMap.
+notes() {
+  local d; d=$(mktemp -d)
+  cp -r "$CHART" "$d/kuberik"
+  { echo '{{- define "test.notes" }}'; cat "$CHART/templates/NOTES.txt"; echo '{{- end }}'; } >| "$d/kuberik/templates/_test_notes.tpl"
+  rm "$d/kuberik/templates/NOTES.txt"
+  printf '%s\n' 'apiVersion: v1' 'kind: ConfigMap' 'metadata: {name: test-notes}' 'data:' '  notes: {{ include "test.notes" . | toJson }}' >| "$d/kuberik/templates/test-notes.yaml"
+  helm template kuberik "$d/kuberik" --show-only templates/test-notes.yaml "$@"
+  rm -rf "$d"
+}
+# Dashboard RBAC: no controller role, no */*, no Secrets.
+dash=$(t --set dashboard.enabled=true --show-only templates/dashboard.yaml)
+check "dashboard SA not bound to the controller role" "$(! has "$dash" 'rollout-controller-manager-role'; echo $?)"
+check "dashboard RBAC grants no '*' resources outside kuberik/Flux groups" "$([ "$(echo "$dash" | count "^      - '\\*'$")" = 1 ] && echo 0 || echo 1)"
+check "dashboard RBAC never names secrets" "$(! has "$dash" '^      - secrets$'; echo $?)"
+check "dashboard RBAC has no write verbs" "$([ "$(echo "$dash" | count '^      - (create|update|patch|delete|impersonate)$')" = 0 ] && echo 0 || echo 1)"
+check "dashboard reads pods/log and nodes" "$(has "$dash" '^      - pods/log$' && has "$dash" '^      - nodes$'; echo $?)"
+check "no anonymous: no write role, no env" "$([ "$(echo "$dash" | count 'rollout-dashboard-anonymous-write|ALLOW_ANONYMOUS_WRITES')" = 0 ] && echo 0 || echo 1)"
+check "no kruise patch role by default" "$(! has "$dash" 'rollout-dashboard-rollouts-patch'; echo $?)"
+
+dash=$(t --set dashboard.enabled=true --set dashboard.allowAnonymous=true --show-only templates/dashboard.yaml)
+check "allowAnonymous: write role, binding, roleRef" "$([ "$(echo "$dash" | count '^  name: rollout-dashboard-anonymous-write$')" = 3 ] && echo 0 || echo 1)"
+check "allowAnonymous: env set" "$(has "$dash" 'name: ALLOW_ANONYMOUS_WRITES'; echo $?)"
+check "allowAnonymous: writes never touch secrets or impersonate" "$(! has "$dash" '^      - secrets$' && ! has "$dash" '^      - impersonate$'; echo $?)"
+check "allowAnonymous: rollouts patch, approvals create/delete" "$(echo "$dash" | awk '/name: rollout-dashboard-anonymous-write$/{f=1} f' | tr -d '\n' | grep -q -- '- rollouts    verbs:      - patch.*- rolloutapprovals    verbs:      - create      - delete'; echo $?)"
+dash=$(t --set dashboard.enabled=true --set dashboard.allowAnonymous=true --set auth.oidc.issuerUrl=https://idp.example.com --show-only templates/dashboard.yaml)
+check "allowAnonymous + sign-in: no write role, no env" "$([ "$(echo "$dash" | count 'rollout-dashboard-anonymous-write|ALLOW_ANONYMOUS_WRITES')" = 0 ] && echo 0 || echo 1)"
+
+dash=$(t --set dashboard.enabled=true --set 'dashboard.registrySecretNames[0]=ghcr-pull' --set 'dashboard.extraReadRules[0].apiGroups[0]=cert-manager.io' --set 'dashboard.extraReadRules[0].resources[0]=certificates' --set 'dashboard.extraReadRules[0].verbs[0]=get' --show-only templates/dashboard.yaml)
+check "registrySecretNames: get by name only" "$(echo "$dash" | awk '/name: rollout-dashboard-registry-secrets$/{f=1} f' | tr -d '\n ' | grep -q -- '-secretsresourceNames:-ghcr-pullverbs:-get---'; echo $?)"
+check "extraReadRules appended" "$(has "$dash" '^    - cert-manager.io$'; echo $?)"
+
+# NOTES: exposed without sign-in warns.
+n=$(notes --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set dashboard.ingress.host=d.example.com)
+check "notes: ingress without sign-in warns" "$(has "$n" 'WARNING: the dashboard is exposed through an Ingress without sign-in'; echo $?)"
+check "notes: read-only said" "$(has "$n" 'the dashboard is read-only'; echo $?)"
+n=$(notes --set dashboard.enabled=true --set dashboard.gateway.enabled=true --set dashboard.gateway.parentRef.name=eg --set dashboard.gateway.hostname=d.example.com --set dashboard.allowAnonymous=true)
+check "notes: gateway + allowAnonymous warns about acting" "$(has "$n" 'an HTTPRoute without sign-in' && has "$n" 'and act on them'; echo $?)"
+n=$(notes --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set dashboard.ingress.host=d.example.com --set auth.oidc.issuerUrl=https://idp.example.com)
+check "notes: sign-in, no warning" "$(! has "$n" 'WARNING: the dashboard is exposed'; echo $?)"
+n=$(notes --set dashboard.enabled=true)
+check "notes: port-forward only, no exposure warning" "$(! has "$n" 'WARNING: the dashboard is exposed'; echo $?)"
+
 exit $fail

@@ -123,6 +123,21 @@
         "enabled": {
           "type": "boolean"
         },
+        "allowAnonymous": {
+          "type": "boolean"
+        },
+        "extraReadRules": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "registrySecretNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "githubApp": {
           "type": "object",
           "properties": {

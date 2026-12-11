@@ -61,6 +61,31 @@ Integration controllers installed: {{ join ", " $templated }}.
 rollout-dashboard installed. Expose it (locally) with:
 
     kubectl port-forward -n {{ .Values.namespace }} svc/rollout-dashboard 8080
+{{- if not .Values.auth.oidc.issuerUrl }}
+{{- if .Values.dashboard.allowAnonymous }}
+
+Sign-in is off and dashboard.allowAnonymous is true: anyone who reaches the
+dashboard can read every rollout AND pin, deploy, approve, bypass gates and
+reconcile as its service account.
+{{- else }}
+
+Sign-in is off, so the dashboard is read-only: it shows every rollout to
+anyone who reaches it, and refuses every action. Set auth.oidc.issuerUrl
+for per-user access, or dashboard.allowAnonymous=true to allow actions
+without sign-in.
+{{- end }}
+{{- if or .Values.dashboard.ingress.enabled .Values.dashboard.gateway.enabled }}
+
+WARNING: the dashboard is exposed through {{ if .Values.dashboard.ingress.enabled }}an Ingress{{ else }}an HTTPRoute{{ end }} without sign-in
+(auth.oidc.issuerUrl is empty). Anyone who reaches that URL can read all
+rollouts{{ if .Values.dashboard.allowAnonymous }} and act on them{{ end }}. Set auth.oidc.issuerUrl, or keep the URL on a
+private network.
+{{- end }}
+{{- else if .Values.dashboard.allowAnonymous }}
+
+dashboard.allowAnonymous has no effect with sign-in: every request needs a
+signed-in user, and writes run as that user.
+{{- end }}
 {{- if .Values.auth.oidc.issuerUrl }}
 
 Sign-in is on ({{ .Values.auth.oidc.issuerUrl }}). The dashboard verifies each
