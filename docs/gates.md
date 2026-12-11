@@ -39,7 +39,7 @@ Different controllers create gates for different reasons. The Rollout does not c
 | --- | --- |
 | Manual | A human (or ChatOps bot) flips `spec.passing` |
 | RolloutSchedule | Time-based: business hours, holiday freezes, maintenance windows |
-| environment-controller | Promotion order: production gates on staging being deployed (`After` relationship) |
+| environment-controller | Promotion order: production allows only releases staging baked (tier order from `spec.environment`) |
 | openkruise-controller | Strategy progress: canary at 50% before allowing full rollout |
 | Your custom controller | Any signal you can express as `passing: true/false` |
 
@@ -121,4 +121,4 @@ spec:
 
 ### Promotion order across environments
 
-Use environment-controller relationships rather than hand-rolling gates. It will create the right gates for you based on the declared `After` graph between Environments.
+Use environment-controller Environments rather than hand-rolling gates. Each Environment's tier (`dev`, `test`, `staging`, `prod`) sets the order, and the controller creates a gate that allows only the releases the earlier tier baked. See [examples/with-environments](../examples/with-environments).

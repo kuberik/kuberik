@@ -14,7 +14,7 @@ A `HealthCheck` records the observed health state of a workload component. It is
 
 ## Environment
 
-An `Environment` (managed by environment-controller) represents a logical deployment target - for example, `staging` or `production`. It links a `Rollout` to a backend like the GitHub Deployments API, so deployment events are recorded in GitHub's environment tracking UI. Environments can declare relationships (`After`, `Parallel`) to model promotion dependencies across environments.
+An `Environment` (managed by environment-controller) represents a logical deployment target - for example, `staging` or `production`. It links a `Rollout` to a backend like the GitHub Deployments API, so deployment events are recorded in GitHub's environment tracking UI. Its tier (`dev`, `test`, `staging`, `prod`) sets the promotion order, and `site` and `wave` split one tier across clusters.
 
 ## RolloutSchedule / ClusterRolloutSchedule
 
