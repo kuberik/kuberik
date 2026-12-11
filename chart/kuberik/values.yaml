@@ -166,6 +166,27 @@ dashboard:
     repository: ghcr.io/kuberik/rollout-dashboard
     tag: ""
   replicas: 1
+  # Without sign-in (auth.oidc.issuerUrl empty) the dashboard is read-only:
+  # anyone who reaches it can see every rollout but cannot act. true lets
+  # them pin, deploy, approve, bypass gates and reconcile as the dashboard's
+  # service account (a narrow write role is added). Only for a dashboard on a
+  # private network. Ignored with sign-in: writes then run as the user.
+  allowAnonymous: false
+  # Extra rules for the read-only ClusterRole rollout-dashboard-view, for
+  # kinds in your Flux inventories the built-in list does not cover (it
+  # names the kuberik and Flux groups plus common workload kinds). With
+  # sign-in those kinds are read as the signed-in user, so this matters
+  # mostly without it. Example:
+  #   extraReadRules:
+  #     - apiGroups: [cert-manager.io]
+  #       resources: [certificates, issuers]
+  #       verbs: [get, list, watch]
+  extraReadRules: []
+  # Names of registry pull Secrets (a ReleaseSource's oci.secretRef) the
+  # dashboard may read, in any namespace, to list private tags. The
+  # dashboard reads no other Secret. With sign-in, a Secret not named here
+  # is read as the signed-in user. Example: [ghcr-pull]
+  registrySecretNames: []
   # GitHub App user-authorization for commit changelists. Name of an
   # existing Secret with `clientId` and `clientSecret` keys; it is mapped to
   # GITHUB_APP_CLIENT_ID / GITHUB_APP_CLIENT_SECRET. The refs are optional,
