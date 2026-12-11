@@ -1,33 +1,109 @@
 {{- if and .Values.dashboard.enabled .Values.dashboard.ingress.enabled }}
+{{- $ing := .Values.dashboard.ingress }}
+{{- $host := required ".Values.dashboard.ingress.host is required when ingress is enabled" $ing.host }}
+{{- if $ing.auth }}
+{{- if not .Values.auth.enabled }}{{ fail "dashboard.ingress.auth is true but auth.enabled is false" }}{{ end }}
+{{- if ne $ing.path "/" }}{{ fail "dashboard.ingress.auth needs dashboard.ingress.path \"/\"" }}{{ end }}
+{{- end }}
+{{- /*
+With ingress.auth, ingress-nginx asks oauth2-proxy about every request
+(auth-url) and passes its Authorization header - the user's ID token - to the
+dashboard, which checks it and impersonates the user. Three Ingresses split
+the paths, because ingress-nginx annotations apply per Ingress:
+  /         auth-url + auth-signin: a page load without a session goes to sign-in
+  /api/     auth-url only: a stale session gets 401, never a redirect the
+            dashboard's background requests cannot follow (auth.apiRoutes)
+  static    no auth: the content-hashed bundle and icons (auth.staticRoutes),
+            so the page loads and shows its session-expired state. The icon
+            paths are ImplementationSpecific: ingress-nginx's strict path
+            validation refuses a "." in Exact and Prefix paths.
+*/}}
+{{- $authUrl := printf "http://oauth2-proxy.%s.svc.cluster.local:4180/oauth2/auth" .Values.auth.namespace }}
+{{- $parts := list (dict "suffix" "" "paths" (list $ing.path) "signin" true) }}
+{{- if $ing.auth }}
+{{- $parts = append $parts (dict "suffix" "-api" "paths" (list "/api/") "signin" false) }}
+{{- $parts = append $parts (dict "suffix" "-static" "paths" (list "/_app/" "/favicon.ico" "/favicon.png" "/apple-touch-icon.png" "/icon-192.png" "/icon-512.png" "/logo.svg" "/manifest.json") "noauth" true) }}
+{{- end }}
+{{- range $i, $part := $parts }}
+{{- if $i }}
+---
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: rollout-dashboard
-  namespace: {{ .Values.namespace }}
+  name: rollout-dashboard{{ $part.suffix }}
+  namespace: {{ $.Values.namespace }}
   labels:
-    {{- include "kuberik.labels" . | nindent 4 }}
+    {{- include "kuberik.labels" $ | nindent 4 }}
     app.kubernetes.io/component: rollout-dashboard
-  {{- with .Values.dashboard.ingress.annotations }}
+  {{- $annotations := deepCopy ($ing.annotations | default dict) }}
+  {{- if and $ing.auth (not $part.noauth) }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-url" $authUrl }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-response-headers" "Authorization" }}
+  {{- if $part.signin }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-signin" "https://$host/oauth2/start?rd=$escaped_request_uri" }}
+  {{- end }}
+  {{- end }}
+  {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  {{- with .Values.dashboard.ingress.className }}
+  {{- with $ing.className }}
   ingressClassName: {{ . | quote }}
   {{- end }}
   rules:
-    - host: {{ required ".Values.dashboard.ingress.host is required when ingress is enabled" .Values.dashboard.ingress.host | quote }}
+    - host: {{ $host | quote }}
       http:
         paths:
-          - path: {{ .Values.dashboard.ingress.path }}
-            pathType: {{ .Values.dashboard.ingress.pathType }}
+          {{- range $path := $part.paths }}
+          - path: {{ $path }}
+            pathType: {{ if eq $part.suffix "" }}{{ $ing.pathType }}{{ else if hasSuffix "/" $path }}Prefix{{ else }}ImplementationSpecific{{ end }}
             backend:
               service:
                 name: rollout-dashboard
                 port:
-                  number: {{ .Values.dashboard.ingress.servicePort }}
-  {{- with .Values.dashboard.ingress.tls }}
+                  number: {{ $ing.servicePort }}
+          {{- end }}
+  {{- with $ing.tls }}
   tls:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- end }}
+{{- if $ing.auth }}
+---
+# /oauth2/* (sign-in start, callback) on the dashboard host, served by
+# oauth2-proxy. An Ingress only routes to Services in its own namespace.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: oauth2-proxy
+  namespace: {{ .Values.auth.namespace }}
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    app.kubernetes.io/component: auth-gate
+  {{- with $ing.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $ing.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /oauth2
+            pathType: Prefix
+            backend:
+              service:
+                name: oauth2-proxy
+                port:
+                  number: 4180
+  {{- with $ing.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
 {{- end }}

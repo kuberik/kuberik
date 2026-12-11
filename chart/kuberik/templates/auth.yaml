@@ -2,7 +2,7 @@
 {{- $auth := .Values.auth }}
 {{- if not $auth.oidc.issuerUrl }}{{ fail "auth.oidc.issuerUrl is required when auth.enabled is true" }}{{ end }}
 {{- if not $auth.canonicalHost }}{{ fail "auth.canonicalHost is required when auth.enabled is true (e.g. dashboard.kuberik.example.com)" }}{{ end }}
-{{- if not $auth.gateway.name }}{{ fail "auth.gateway.name is required when auth.enabled is true" }}{{ end }}
+{{- if and (not $auth.gateway.name) (not (and .Values.dashboard.enabled .Values.dashboard.ingress.enabled .Values.dashboard.ingress.auth)) }}{{ fail "auth.enabled needs auth.gateway.name (Gateway API) or dashboard.ingress.auth (ingress-nginx)" }}{{ end }}
 {{- $cookieDomain := default $auth.canonicalHost $auth.cookieDomain }}
 {{- $redirectUrl := printf "https://%s/oauth2/callback" $auth.canonicalHost }}
 {{- $secretName := default (printf "%s-oauth2-proxy" (include "kuberik.name" .)) $auth.oidc.existingSecret }}
@@ -129,6 +129,7 @@ spec:
   ports:
     - port: 4180
       targetPort: 4180
+{{- if $auth.gateway.name }}
 ---
 # /oauth2/* serves on every gateway hostname (no hostnames filter) so the 302
 # redirect from extAuth lands on the right subdomain regardless of which app
@@ -155,6 +156,7 @@ spec:
       backendRefs:
         - name: oauth2-proxy
           port: 4180
+{{- end }}
 {{- range $ns := $consumerNamespaces }}
 ---
 # Lets SecurityPolicies in {{ $ns }} reference oauth2-proxy in
