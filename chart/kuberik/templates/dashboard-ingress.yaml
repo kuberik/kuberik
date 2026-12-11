@@ -14,7 +14,9 @@ the paths, because ingress-nginx annotations apply per Ingress:
   /api/     auth-url only: a stale session gets 401, never a redirect the
             dashboard's background requests cannot follow (auth.apiRoutes)
   static    no auth: the content-hashed bundle and icons (auth.staticRoutes),
-            so the page loads and shows its session-expired state
+            so the page loads and shows its session-expired state. The icon
+            paths are ImplementationSpecific: ingress-nginx's strict path
+            validation refuses a "." in Exact and Prefix paths.
 */}}
 {{- $authUrl := printf "http://oauth2-proxy.%s.svc.cluster.local:4180/oauth2/auth" .Values.auth.namespace }}
 {{- $parts := list (dict "suffix" "" "paths" (list $ing.path) "signin" true) }}
@@ -56,7 +58,7 @@ spec:
         paths:
           {{- range $path := $part.paths }}
           - path: {{ $path }}
-            pathType: {{ if eq $part.suffix "" }}{{ $ing.pathType }}{{ else if hasSuffix "/" $path }}Prefix{{ else }}Exact{{ end }}
+            pathType: {{ if eq $part.suffix "" }}{{ $ing.pathType }}{{ else if hasSuffix "/" $path }}Prefix{{ else }}ImplementationSpecific{{ end }}
             backend:
               service:
                 name: rollout-dashboard
