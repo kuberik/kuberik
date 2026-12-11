@@ -1,0 +1,27 @@
+# A deploy succeeds once Flux applied it and it stayed healthy for bakeTime.
+apiVersion: kuberik.com/v1alpha1
+kind: HealthCheck
+metadata:
+  name: shop
+  namespace: shop
+  labels:
+    app: shop
+  annotations:
+    healthcheck.kuberik.com/kustomization: "shop"
+spec:
+  class: kustomization
+---
+apiVersion: kuberik.com/v1alpha1
+kind: Rollout
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  releaseSourceRef:
+    name: shop
+  bakeTime: 5m
+  deployTimeout: 10m
+  healthCheckSelector:
+    selector:
+      matchLabels:
+        app: shop

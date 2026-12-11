@@ -1,0 +1,12 @@
+# Lists the image's tags; CI tags each release with its version (1.4.0).
+apiVersion: kuberik.com/v1alpha1
+kind: ReleaseSource
+metadata:
+  name: api
+  namespace: team-api
+spec:
+  oci:
+    image: ghcr.io/acme/platform/api
+    policy:
+      semver:
+        range: ">=0.0.0"  # stable versions only

@@ -1,0 +1,15 @@
+# Gates the Rollout on earlier tiers and records each deploy as a GitHub
+# deployment; reads the token from the github-token Secret.
+apiVersion: environments.kuberik.com/v1alpha1
+kind: Environment
+metadata:
+  name: shop-staging
+  namespace: shop
+spec:
+  rolloutRef:
+    name: shop
+  name: shop  # same in every environment
+  environment: staging
+  backend:
+    type: github
+    project: acme/shop

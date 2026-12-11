@@ -25,7 +25,10 @@ Examples:
   kuberik init gate --name my-app-approval > gate.yaml
   kuberik init schedule --name business-hours > schedule.yaml
 
-The KIND must be one of: rollout, gate, schedule.`,
+The KIND must be one of: rollout, gate, schedule, healthcheck.
+
+To write every file that deploys an app (ReleaseSource, Rollout, Flux
+objects and Environments), use "kuberik init app".`,
 	Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 	ValidArgs: []string{"rollout", "gate", "schedule", "healthcheck"},
 	RunE: func(cmd *cobra.Command, args []string) error {

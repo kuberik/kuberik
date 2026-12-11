@@ -1,0 +1,28 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  interval: 1m
+  url: https://github.com/acme/shop.git
+  ref:
+    branch: main
+---
+# The Rollout writes each release's tag to ${APP_VERSION}; use it in the image
+# under ./k8s/{env}: registry.example.com/team/shop:${APP_VERSION}
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: shop
+  namespace: shop
+  annotations:
+    rollout.kuberik.com/substitute.APP_VERSION.from: "shop"
+spec:
+  interval: 10m
+  path: ./k8s/staging  # each overlay sets this
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: shop
+  targetNamespace: shop

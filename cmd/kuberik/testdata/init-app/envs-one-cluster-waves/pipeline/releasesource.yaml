@@ -1,0 +1,15 @@
+# Lists the image's tags; CI tags each build main-<short sha>-<commit unix time>.
+apiVersion: kuberik.com/v1alpha1
+kind: ReleaseSource
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  oci:
+    image: registry.example.com/team/shop
+    filterTags:
+      pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+      extract: '$ts'
+    policy:
+      numerical:
+        order: asc  # highest timestamp wins

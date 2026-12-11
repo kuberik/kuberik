@@ -1,0 +1,15 @@
+# Gates the Rollout on earlier tiers and records each deploy as a GitHub
+# deployment; reads the token from the github-token Secret.
+apiVersion: environments.kuberik.com/v1alpha1
+kind: Environment
+metadata:
+  name: api-prod
+  namespace: team-api
+spec:
+  rolloutRef:
+    name: api
+  name: api  # same in every environment
+  environment: prod
+  backend:
+    type: github
+    project: acme/platform
