@@ -70,4 +70,17 @@ check "issuer: env wired" "$(has "$out" 'value: "https://idp.example.com"'; echo
 check "issuer: client id is the audience" "$(has "$out" 'value: "kuberik-cluster"'; echo $?)"
 check "issuer: groups prefix" "$(has "$out" 'value: "oidc:"'; echo $?)"
 
+# Sign-in through ingress-nginx.
+ING="--set dashboard.enabled=true --set dashboard.ingress.enabled=true --set dashboard.ingress.host=d.example.com --set auth.enabled=true --set auth.oidc.issuerUrl=https://idp.example.com --set auth.oidc.clientSecret=x --set auth.canonicalHost=d.example.com"
+out=$(t $ING --set dashboard.ingress.auth=true)
+check "ingress auth: 4 Ingresses" "$([ "$(echo "$out" | count '^kind: Ingress$')" = 4 ] && echo 0 || echo 1)"
+check "ingress auth: no Gateway objects" "$([ "$(echo "$out" | count '^kind: (HTTPRoute|SecurityPolicy|ReferenceGrant)$')" = 0 ] && echo 0 || echo 1)"
+check "ingress auth: signin only on /" "$([ "$(echo "$out" | count 'auth-signin:')" = 1 ] && echo 0 || echo 1)"
+check "ingress auth: auth-url on / and /api/" "$([ "$(echo "$out" | count 'auth-url: http://oauth2-proxy.auth-system.svc.cluster.local:4180/oauth2/auth')" = 2 ] && echo 0 || echo 1)"
+check "ingress auth: token passed on" "$([ "$(echo "$out" | count 'auth-response-headers: Authorization')" = 2 ] && echo 0 || echo 1)"
+check "ingress auth: /oauth2 routed in auth ns" "$(echo "$out" | awk '/^kind: Ingress/{i=1} i&&/name: oauth2-proxy$/{n=1} n&&/namespace: auth-system/{ok=1} /^---/{i=0;n=0} END{exit !ok}'; echo $?)"
+out=$(t --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set dashboard.ingress.host=d.example.com)
+check "ingress without auth: 1 Ingress, no auth annotations" "$([ "$(echo "$out" | count '^kind: Ingress$')" = 1 ] && [ "$(echo "$out" | count 'auth-url')" = 0 ] && echo 0 || echo 1)"
+check "auth without gateway or ingress auth fails" "$(t $ING >/dev/null 2>&1; [ $? -ne 0 ] && echo 0 || echo 1)"
+
 exit $fail

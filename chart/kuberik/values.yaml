@@ -208,6 +208,14 @@ dashboard:
     #     - hosts: [dashboard.kuberik.example.com]
     #       secretName: dashboard-tls
     tls: []
+    # Sign-in through ingress-nginx: ask oauth2-proxy (auth.*) about every
+    # request and pass the user's ID token to the dashboard. Requires
+    # auth.enabled and auth.oidc.issuerUrl; set auth.canonicalHost to host.
+    # The chart adds the oauth2-proxy route for /oauth2 on this host. For
+    # another ingress controller, leave this false and put its forward-auth
+    # annotations in .annotations; it must pass oauth2-proxy's Authorization
+    # response header to the dashboard.
+    auth: false
   # Gateway API alternative to .ingress. Emits an HTTPRoute (and, when
   # gateway.auth is true and the cluster auth gate is enabled below, a
   # SecurityPolicy that gates the dashboard via oauth2-proxy).
@@ -230,9 +238,12 @@ dashboard:
 # references it through the ReferenceGrants emitted alongside.
 #
 # The auth gate is dashboard-agnostic - oauth2-proxy never sees upstream
-# backends. To put the dashboard behind it, also set:
+# backends. To put the dashboard behind it, also set either:
 #   dashboard.gateway.enabled: true
-#   dashboard.gateway.auth: true
+#   dashboard.gateway.auth: true      (Envoy Gateway, needs auth.gateway.name)
+# or:
+#   dashboard.ingress.enabled: true
+#   dashboard.ingress.auth: true      (ingress-nginx)
 auth:
   enabled: false
   # Namespace for the shared auth infrastructure. Defaults to auth-system.
