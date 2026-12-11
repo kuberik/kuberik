@@ -39,13 +39,13 @@ type obj = map[string]any
 
 func items(xs ...any) obj { return obj{"items": xs} }
 
-func meta(ns, name string, labels, annotations map[string]string) obj {
+func testMeta(ns, name string, labels, annotations map[string]string) obj {
 	return obj{"name": name, "namespace": ns, "labels": labels, "annotations": annotations}
 }
 
 func deploy(ns, label, value, image string, ready int) obj {
 	return obj{
-		"metadata": meta(ns, value, map[string]string{label: value}, nil),
+		"metadata": testMeta(ns, value, map[string]string{label: value}, nil),
 		"spec":     obj{"replicas": 1, "template": obj{"spec": obj{"containers": []obj{{"image": image}}}}},
 		"status":   obj{"readyReplicas": ready},
 	}
@@ -79,16 +79,16 @@ func healthyCluster(info map[string]string, env obj) fakeKube {
 		"validatingadmissionpolicybindings":                namedList(admissionPolicies...),
 		"configmap kuberik-cluster-info -n kuberik-system": obj{"data": info},
 		"releasesources.kuberik.com -A": items(obj{
-			"metadata": meta("web", "web", nil, nil),
+			"metadata": testMeta("web", "web", nil, nil),
 			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}}},
 			"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc123"}},
 		}),
 		"rollouts.kuberik.com -A": items(obj{
-			"metadata": meta("web", "web", nil, nil),
+			"metadata": testMeta("web", "web", nil, nil),
 			"spec":     obj{"releaseSourceRef": obj{"name": "web"}},
 		}),
 		"ocirepositories.source.toolkit.fluxcd.io -A": items(obj{
-			"metadata": meta("web", "web", nil, map[string]string{rolloutAnnotation: "web"}),
+			"metadata": testMeta("web", "web", nil, map[string]string{rolloutAnnotation: "web"}),
 		}),
 		"secret github-token -n web": obj{"data": obj{"token": []byte("ghp_test")}},
 	}}
@@ -109,7 +109,7 @@ func env(name, tier, site string, wave int, project string, posted bool) obj {
 	if site != "" {
 		spec["site"] = site
 	}
-	e := obj{"metadata": meta("web", "web", nil, nil), "spec": spec}
+	e := obj{"metadata": testMeta("web", "web", nil, nil), "spec": spec}
 	if posted {
 		s := site
 		if s == "" {
@@ -212,7 +212,7 @@ func TestCheckFluxAndInstall(t *testing.T) {
 func TestCheckHelmReleaseNeedsFlux28(t *testing.T) {
 	k := healthyCluster(map[string]string{"name": "dev"}, nil)
 	k.objs["helmreleases.helm.toolkit.fluxcd.io -A"] = items(obj{
-		"metadata": meta("web", "web", nil, map[string]string{"rollout.kuberik.com/chart-version.from": "web"}),
+		"metadata": testMeta("web", "web", nil, map[string]string{"rollout.kuberik.com/chart-version.from": "web"}),
 	})
 	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
 	assertLines(t, out, "✗ dev: Flux 2.7 is too old for HelmReleases driven by a Rollout. Fix: upgrade Flux to 2.8 or later")
@@ -229,21 +229,21 @@ func TestCheckReleaseSources(t *testing.T) {
 	k := healthyCluster(map[string]string{"name": "dev"}, nil)
 	k.objs["releasesources.kuberik.com -A"] = items(
 		obj{
-			"metadata": meta("web", "nomatch", nil, nil),
+			"metadata": testMeta("web", "nomatch", nil, nil),
 			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}}},
 		},
 		obj{
-			"metadata": meta("web", "norev", nil, nil),
+			"metadata": testMeta("web", "norev", nil, nil),
 			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web"}},
 			"status":   obj{"newest": obj{"tag": "v1.2.3"}},
 		},
 		obj{
-			"metadata": meta("web", "down", nil, nil),
+			"metadata": testMeta("web", "down", nil, nil),
 			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/private"}},
 			"status":   obj{"conditions": []obj{{"type": "SourceReachable", "status": "False", "message": "UNAUTHORIZED"}}},
 		},
 		obj{
-			"metadata": meta("web", "viapolicy", nil, nil),
+			"metadata": testMeta("web", "viapolicy", nil, nil),
 			"spec":     obj{"oci": obj{"imagePolicyRef": obj{"name": "web"}}},
 		},
 	)
@@ -261,11 +261,11 @@ func TestCheckReleaseSources(t *testing.T) {
 func TestCheckRolloutTargets(t *testing.T) {
 	k := healthyCluster(map[string]string{"name": "dev"}, nil)
 	k.objs["rollouts.kuberik.com -A"] = items(
-		obj{"metadata": meta("web", "web", nil, nil)},
-		obj{"metadata": meta("api", "api", nil, nil)},
+		obj{"metadata": testMeta("web", "web", nil, nil)},
+		obj{"metadata": testMeta("api", "api", nil, nil)},
 	)
 	k.objs["kustomizations.kustomize.toolkit.fluxcd.io -A"] = items(obj{
-		"metadata": meta("other", "apps", nil, map[string]string{"rollout.kuberik.com/substitute.TAG.from": "api"}),
+		"metadata": testMeta("other", "apps", nil, map[string]string{"rollout.kuberik.com/substitute.TAG.from": "api"}),
 	})
 	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
 	assertLines(t, out,
@@ -316,7 +316,7 @@ func TestCheckFleetProblems(t *testing.T) {
 	b := healthyCluster(map[string]string{"name": "staging-eu", "url": "https://staging.example.com", "hubUrl": "https://eu.example.com"},
 		env("web", "production", "eu", 3, "acme/web-old", true))
 	b.objs["releasesources.kuberik.com -A"] = items(obj{
-		"metadata": meta("web", "web", nil, nil),
+		"metadata": testMeta("web", "web", nil, nil),
 		"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web-fork"}},
 		"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc"}},
 	})
@@ -338,7 +338,7 @@ func TestCheckPerTierManifestImagesAgree(t *testing.T) {
 	spoke := healthyCluster(map[string]string{"name": "dev", "url": "https://dev.example.com", "hubUrl": "https://prod.example.com"},
 		env("web", "dev", "", 1, "acme/web", true))
 	spoke.objs["releasesources.kuberik.com -A"] = items(obj{
-		"metadata": meta("web", "web", nil, nil),
+		"metadata": testMeta("web", "web", nil, nil),
 		"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web/dev/manifests"}},
 		"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc"}},
 	})
