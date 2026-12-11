@@ -49,7 +49,7 @@ For each blocked gate, check who owns it (label `owner=` or annotation) and ping
 Most teams let Kuberik auto-promote when gates pass. For manual promotion:
 
 ```bash
-kuberik approve <gate-name> -n <namespace>
+kuberik approve <rollout> <version> -n <namespace>
 ```
 
 ### Pause a Rollout (without disabling gates)

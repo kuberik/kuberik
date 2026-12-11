@@ -13,7 +13,7 @@ These two tools are not direct replacements - many teams run both. A typical lay
 | `Rollout` (with strategy.canary/.blueGreen) | Continue using - drives traffic shifting and pod orchestration |
 | `AnalysisTemplate` | `HealthCheck` produced by an integration controller |
 | `AnalysisRun` | `HealthCheck.status` during the bake window |
-| Promote via `kubectl-argo-rollouts promote` | `kuberik approve <gate>` |
+| Promote via `kubectl-argo-rollouts promote` | `kuberik approve <rollout> <version>` |
 | Pause/Resume | `kuberik suspend` / `kuberik resume` |
 | Metric provider (Datadog, Prometheus, Web, Job) | datadog-controller / prometheus-controller / your own |
 

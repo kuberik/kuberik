@@ -98,12 +98,14 @@ kuberik get healthchecks -n production
 
 ### `kuberik approve` / `kuberik reject`
 
-Flip a RolloutGate's `spec.passing` field.
+Approve a build of a Rollout held by an approval gate (an `ApprovalPolicy` or `ClusterApprovalPolicy`), or withdraw that approval before the build deploys.
 
 ```bash
-kuberik approve my-app-approval -n production
-kuberik reject  my-app-approval -n production
+kuberik approve my-app 1.4.0 -n production
+kuberik reject  my-app 1.4.0 -n production
 ```
+
+`approve` creates a `RolloutApproval` named `<rollout>-<version>` (`my-app-1-4-0`), the same object the dashboard creates for that build, and records you in the `approval.kuberik.com/by` annotation. `reject` deletes it and lists any other approval that still covers the build. Both need rights on `rolloutapprovals.kuberik.com`, which the `kuberik-rollout-approver` ClusterRole grants.
 
 ### `kuberik suspend` / `kuberik resume`
 
@@ -193,5 +195,5 @@ The [Kuberik GitHub Action](../action/README.md) installs the CLI on a runner:
 
 ```yaml
 - uses: kuberik/kuberik/action@main
-- run: kuberik approve my-app-approval -n production
+- run: kuberik approve my-app 1.4.0 -n production
 ```

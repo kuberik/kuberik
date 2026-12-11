@@ -1,9 +1,6 @@
 # A manual approval gate. Set spec.passing to true to allow the rollout to proceed.
 #
-# Approve via CLI:
-#   kuberik approve my-app-approval -n default
-#
-# Or via kubectl:
+# Approve via kubectl:
 #   kubectl patch rolloutgate my-app-approval -n default \
 #     --type merge -p '{"spec":{"passing":true}}'
 ---

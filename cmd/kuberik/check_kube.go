@@ -47,14 +47,14 @@ func (k kubectlCluster) get(ctx context.Context, out any, args ...string) error 
 	cmd := exec.CommandContext(ctx, "kubectl", full...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return kubectlError(stderr.String(), err)
+		return kubectlCheckError(stderr.String(), err)
 	}
 	return json.Unmarshal(stdout.Bytes(), out)
 }
 
-// kubectlError maps kubectl's stderr to errNotFound / errNoKind, or keeps its
+// kubectlCheckError maps kubectl's stderr to errNotFound / errNoKind, or keeps its
 // first line as the message.
-func kubectlError(stderr string, err error) error {
+func kubectlCheckError(stderr string, err error) error {
 	switch {
 	case strings.Contains(stderr, "the server doesn't have a resource type"):
 		return errNoKind

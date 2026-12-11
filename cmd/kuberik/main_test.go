@@ -48,9 +48,9 @@ func TestApproveRequiresArg(t *testing.T) {
 	rootCmd.SetArgs([]string{"approve"})
 	err := rootCmd.Execute()
 	if err == nil {
-		t.Fatal("expected error for missing gate argument")
+		t.Fatal("expected error for missing arguments")
 	}
-	if !strings.Contains(err.Error(), "accepts 1 arg") {
+	if !strings.Contains(err.Error(), "accepts 2 arg") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
