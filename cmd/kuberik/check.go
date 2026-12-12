@@ -65,7 +65,7 @@ Without --context, every kube context with kuberik installed is checked.`,
 			clusters[i] = &cluster{context: name, k: kubectlCluster{kubeconfig: kubeconfig, context: name}}
 		}
 		if failed := runCheck(ctx, cmd.OutOrStdout(), clusters, defaultRemotes(), time.Now()); failed > 0 {
-			return fmt.Errorf("%d checks failed", failed)
+			return errReported // the summary line names the failures
 		}
 		return nil
 	},

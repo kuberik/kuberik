@@ -2,7 +2,11 @@
 package main
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"os"
+	"os/exec"
 
 	"github.com/spf13/cobra"
 )
@@ -31,8 +35,25 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&namespace, "namespace", "n", "default", "Kubernetes namespace")
 }
 
+// errReported is returned by a command that has already printed why it
+// failed, such as check after its summary line.
+var errReported = errors.New("failure already reported")
+
 func main() {
 	if err := rootCmd.Execute(); err != nil {
+		reportError(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// reportError prints err for the user. Cobra's own printing is off
+// (SilenceErrors), so without this a bad flag or a failed command exits 1
+// with no output. It stays quiet when the command already explained the
+// failure, or when kubectl did on its own stderr.
+func reportError(w io.Writer, err error) {
+	var exit *exec.ExitError
+	if errors.Is(err, errReported) || errors.As(err, &exit) {
+		return
+	}
+	fmt.Fprintln(w, "Error:", err)
 }

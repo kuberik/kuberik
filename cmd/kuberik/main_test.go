@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -82,4 +85,46 @@ func TestScopeFlags(t *testing.T) {
 	}
 	// reset so other tests are not affected
 	allNamespaces = false
+}
+
+// TestReportError: errors are printed unless already reported.
+func TestReportError(t *testing.T) {
+	exitErr := exec.Command("sh", "-c", "exit 3").Run()
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"plain", errors.New(`--git-url is required`), "Error: --git-url is required\n"},
+		{"already reported", errReported, ""},
+		{"kubectl printed its own", fmt.Errorf("get: %w", exitErr), ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			reportError(&out, tc.err)
+			if out.String() != tc.want {
+				t.Errorf("got %q, want %q", out.String(), tc.want)
+			}
+		})
+	}
+}
+
+// TestInitAppErrorIsReturned: a missing argument comes back as an error main
+// prints, not a silent exit 1.
+func TestInitAppErrorIsReturned(t *testing.T) {
+	out := &bytes.Buffer{}
+	rootCmd.SetOut(out)
+	rootCmd.SetErr(out)
+	rootCmd.SetArgs([]string{"init", "app"})
+	t.Cleanup(func() { rootCmd.SetArgs(nil) })
+	err := rootCmd.Execute()
+	if err == nil {
+		t.Fatal("init app without NAME succeeded")
+	}
+	var buf bytes.Buffer
+	reportError(&buf, err)
+	if !strings.HasPrefix(buf.String(), "Error: ") || !strings.Contains(buf.String(), "arg") {
+		t.Errorf("printed %q, want the missing argument", buf.String())
+	}
 }
