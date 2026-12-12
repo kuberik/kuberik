@@ -1,5 +1,5 @@
 {{- /*
-Readers: the other components read ReleaseSources and ReleaseSlices through
+Readers: the other components read release sources (OCIReleaseSource, HTTPReleaseSource) and ReleaseSlices through
 the release-controller-reader ClusterRole that release-controller ships (see
 generated/release-controller.yaml). Binding it to a service account that is
 not installed is harmless.

@@ -80,7 +80,7 @@ rolloutController:
   extraArgs: []
   extraEnv: []
 
-# release-controller: watches OCI registries and publishes ReleaseSource /
+# release-controller: watches OCI registries and publishes OCIReleaseSource / HTTPReleaseSource /
 # ReleaseSlice objects that Rollouts reference through spec.releaseSourceRef.
 # Required for Rollouts to receive releases. Its CRDs ship with
 # crds.install regardless of this toggle.
@@ -188,7 +188,7 @@ dashboard:
   #       resources: [certificates, issuers]
   #       verbs: [get, list, watch]
   extraReadRules: []
-  # Names of registry pull Secrets (a ReleaseSource's oci.secretRef) the
+  # Names of registry pull Secrets (an OCIReleaseSource's secretRef) the
   # dashboard may read, in any namespace, to list private tags. The
   # dashboard reads no other Secret. With sign-in, a Secret not named here
   # is read as the signed-in user. Example: [ghcr-pull]
