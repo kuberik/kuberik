@@ -327,8 +327,8 @@ auth:
   # (".example.com") so subdomains share the session.
   cookieDomain: ""
   # The Gateway the /oauth2/* HTTPRoute attaches to. Usually the same one
-  # the dashboard uses. The HTTPRoute matches on every gateway hostname
-  # so the 302 redirect lands on whichever subdomain triggered the flow.
+  # the dashboard uses. The HTTPRoute serves canonicalHost (where the provider
+  # redirects back) and dashboard.gateway.hostname.
   gateway:
     name: ""
     namespace: ""

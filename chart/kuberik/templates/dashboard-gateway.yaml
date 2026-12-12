@@ -44,6 +44,13 @@ spec:
       kind: HTTPRoute
       name: rollout-dashboard
   extAuth:
+    # Envoy Gateway sends an HTTP extAuth backend only Host, Method, Path,
+    # Content-Length and Authorization unless told otherwise. oauth2-proxy
+    # reads the session from the Cookie header; without it every request
+    # looks signed out and the browser loops back to the provider.
+    headersToExtAuth:
+      - Cookie
+      - Authorization
     http:
       backendRefs:
         - name: oauth2-proxy

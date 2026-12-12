@@ -83,6 +83,15 @@ out=$(t --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set 
 check "ingress without auth: 1 Ingress, no auth annotations" "$([ "$(echo "$out" | count '^kind: Ingress$')" = 1 ] && [ "$(echo "$out" | count 'auth-url')" = 0 ] && echo 0 || echo 1)"
 check "auth without gateway or ingress auth fails" "$(t $ING >/dev/null 2>&1; [ $? -ne 0 ] && echo 0 || echo 1)"
 
+# Sign-in through Envoy Gateway.
+GW="--set dashboard.enabled=true --set dashboard.gateway.enabled=true --set dashboard.gateway.parentRef.name=eg --set dashboard.gateway.hostname=d.example.com --set dashboard.gateway.auth=true --set auth.enabled=true --set auth.oidc.issuerUrl=https://idp.example.com --set auth.oidc.clientSecret=x --set auth.gateway.name=eg"
+out=$(t $GW --set auth.canonicalHost=d.example.com)
+check "gateway auth: extAuth gets the session cookie" "$(echo "$out" | awk '/^kind: SecurityPolicy/{f=1} f&&/headersToExtAuth:/{h=1} h&&/- Cookie$/{ok=1} /^---/{f=0;h=0} END{exit !ok}'; echo $?)"
+check "gateway auth: /oauth2 route names the sign-in host" "$(echo "$out" | awk '/^kind: HTTPRoute/{r=1} r&&/name: oauth2-proxy$/{n=1} n&&/hostnames:/{h=1} h&&/- "d.example.com"$/{ok=1} /^---/{r=0;n=0;h=0} END{exit !ok}'; echo $?)"
+check "gateway auth: one hostname when hosts match" "$([ "$(echo "$out" | count '^    - "d.example.com"$')" = 2 ] && echo 0 || echo 1)"
+out=$(t $GW --set auth.canonicalHost=login.example.com)
+check "gateway auth: /oauth2 on sign-in host and dashboard host" "$(has "$out" '^    - "login.example.com"$' && [ "$(echo "$out" | count '^    - "d.example.com"$')" = 2 ]; echo $?)"
+
 # notes ARGS...: NOTES.txt as rendered with ARGS. helm template skips
 # NOTES.txt, so a scratch copy of the chart renders it into a ConfigMap.
 notes() {
