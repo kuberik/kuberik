@@ -63,7 +63,7 @@ The Kuberik part is `kuberik install` and takes the same `--version`, `--set` an
 
 ### `kuberik install`
 
-Install Kuberik on the cluster the current kubeconfig points at. It runs `helm upgrade --install` of the Kuberik chart (`oci://ghcr.io/kuberik/charts/kuberik`) into the `kuberik-system` namespace, at the chart version that matches the CLI: `kuberik` 0.10.0 installs chart 0.10.0. Run it again to upgrade. It needs `helm` 3.8 or newer on the `PATH`, and honours the global `--kubeconfig` and `--context` flags.
+Install Kuberik on the cluster the current kubeconfig points at. It runs `helm upgrade --install` of the Kuberik chart (`oci://ghcr.io/kuberik/charts/kuberik`) into the `kuberik-system` namespace, at the chart version that matches the CLI: `kuberik` 0.10.0 installs chart 0.10.0. Run it again to upgrade: the values from earlier runs (`--set`, `-f`, `--all`) are kept and new flags are applied on top (`--reset-then-reuse-values` on Helm 3.14 or newer, `--reuse-values` on older Helm, which does not pick up new chart defaults). It needs `helm` 3.8 or newer on the `PATH`, and honours the global `--kubeconfig` and `--context` flags.
 
 ```bash
 # Core controllers only (rollout-controller, release-controller)

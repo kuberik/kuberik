@@ -36,7 +36,8 @@ func TestBootstrapFluxDefault(t *testing.T) {
 func stubHelm(t *testing.T, present bool) *[][]string {
 	t.Helper()
 	var calls [][]string
-	oldCmd, oldReq := helmCommand, requireHelm
+	oldCmd, oldReq, oldVer := helmCommand, requireHelm, helmVersionOutput
+	helmVersionOutput = func() (string, error) { return "v3.14.0+gabc", nil }
 	helmCommand = func(args ...string) *exec.Cmd {
 		calls = append(calls, args)
 		return exec.Command("true")
@@ -47,7 +48,7 @@ func stubHelm(t *testing.T, present bool) *[][]string {
 		}
 		return nil
 	}
-	t.Cleanup(func() { helmCommand, requireHelm = oldCmd, oldReq })
+	t.Cleanup(func() { helmCommand, requireHelm, helmVersionOutput = oldCmd, oldReq, oldVer })
 	return &calls
 }
 
@@ -156,5 +157,49 @@ func TestUninstallArgs(t *testing.T) {
 	}
 	if got := strings.Join((*calls)[0], " "); got != "--kube-context ctx uninstall kuberik --namespace kuberik-system" {
 		t.Errorf("uninstall args = %q", got)
+	}
+}
+
+// TestHelmReuseFlag checks the flag choice per Helm version.
+func TestHelmReuseFlag(t *testing.T) {
+	for in, want := range map[string]string{
+		"v3.14.0+g3a31588": "--reset-then-reuse-values",
+		"v3.17.1":          "--reset-then-reuse-values",
+		"v4.0.0":           "--reset-then-reuse-values",
+		"v3.13.3+gc8b9488": "--reuse-values",
+		"v3.12.3+g3a31588": "--reuse-values",
+		"v3.8.0":           "--reuse-values",
+		"":                 "--reuse-values",
+		"garbage":          "--reuse-values",
+	} {
+		if got := helmReuseFlag(in); got != want {
+			t.Errorf("helmReuseFlag(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestRunInstallKeepsValues checks an upgrade carries the reuse flag before
+// the new --set/--all values, on new and old Helm.
+func TestRunInstallKeepsValues(t *testing.T) {
+	withGlobals(t, "0.10.0", "", "")
+	for ver, want := range map[string]string{"v3.14.2": "--reset-then-reuse-values", "v3.12.3": "--reuse-values"} {
+		calls := stubHelm(t, true)
+		helmVersionOutput = func() (string, error) { return ver, nil }
+		if err := runInstall(installOpts{all: true}); err != nil {
+			t.Fatal(err)
+		}
+		args := (*calls)[0]
+		ri, si := -1, -1
+		for i, a := range args {
+			if a == want {
+				ri = i
+			}
+			if a == "--set" && si < 0 {
+				si = i
+			}
+		}
+		if ri < 0 || si < ri {
+			t.Errorf("helm %s: args = %v, want %s before the first --set", ver, args, want)
+		}
 	}
 }
