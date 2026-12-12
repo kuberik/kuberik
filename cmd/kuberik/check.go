@@ -18,7 +18,7 @@ var checkCmd = &cobra.Command{
 	Long: `Check one or more clusters and how they connect. Every check is read-only.
 
 Per cluster: Flux version, kuberik CRDs and controllers, approval admission
-policies, that each ReleaseSource found a release with a revision, that each
+policies, that each release source (OCIReleaseSource, HTTPReleaseSource) found a release with a revision, that each
 Rollout drives an annotated Flux object, and that each Environment's GitHub
 token works.
 

@@ -161,9 +161,19 @@ type tagFilter struct {
 	Extract string `json:"extract"`
 }
 
+// releaseSource is one OCIReleaseSource, HTTPReleaseSource or deprecated
+// ReleaseSource (Kind tells them apart; the reader sets it, it is not decoded).
+// The OCI fields sit at the top of spec, except on the deprecated kind, which
+// nests them under spec.oci.
 type releaseSource struct {
+	Kind     string     `json:"-"`
 	Metadata objectMeta `json:"metadata"`
 	Spec     struct {
+		Image          string     `json:"image"`
+		FilterTags     *tagFilter `json:"filterTags"`
+		ImagePolicyRef *struct {
+			Name string `json:"name"`
+		} `json:"imagePolicyRef"`
 		OCI *struct {
 			Image          string     `json:"image"`
 			FilterTags     *tagFilter `json:"filterTags"`
@@ -202,6 +212,7 @@ type rollout struct {
 	Metadata objectMeta `json:"metadata"`
 	Spec     struct {
 		ReleaseSourceRef *struct {
+			Kind string `json:"kind"`
 			Name string `json:"name"`
 		} `json:"releaseSourceRef"`
 	} `json:"spec"`

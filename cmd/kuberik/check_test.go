@@ -65,7 +65,7 @@ func namedList(names ...string) obj { return crdList(names...) }
 
 // healthyCluster is one cluster where every per-cluster check passes: Flux
 // 2.7, all controllers and policies, one app "web" in namespace "web" with a
-// released ReleaseSource, an annotated OCIRepository and an Environment whose
+// released OCIReleaseSource, an annotated OCIRepository and an Environment whose
 // token has already posted a deployment.
 func healthyCluster(info map[string]string, env obj) fakeKube {
 	k := fakeKube{objs: map[string]any{
@@ -80,14 +80,14 @@ func healthyCluster(info map[string]string, env obj) fakeKube {
 		"validatingadmissionpolicies":                      namedList(admissionPolicies...),
 		"validatingadmissionpolicybindings":                namedList(admissionPolicies...),
 		"configmap kuberik-cluster-info -n kuberik-system": obj{"data": info},
-		"releasesources.kuberik.com -A": items(obj{
+		"ocireleasesources.kuberik.com -A": items(obj{
 			"metadata": testMeta("web", "web", nil, nil),
-			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}}},
+			"spec":     obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}},
 			"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc123"}},
 		}),
 		"rollouts.kuberik.com -A": items(obj{
 			"metadata": testMeta("web", "web", nil, nil),
-			"spec":     obj{"releaseSourceRef": obj{"name": "web"}},
+			"spec":     obj{"releaseSourceRef": obj{"kind": "OCIReleaseSource", "name": "web"}},
 		}),
 		"ocirepositories.source.toolkit.fluxcd.io -A": items(obj{
 			"metadata": testMeta("web", "web", nil, map[string]string{rolloutAnnotation: "web"}),
@@ -179,7 +179,7 @@ func TestCheckHealthyHubAndSpoke(t *testing.T) {
 		"✓ prod: kuberik CRDs installed",
 		"✓ prod: running rollout-controller, release-controller, environment-controller, rollout-dashboard",
 		"✓ prod: approval admission policies installed",
-		"✓ prod: 1 ReleaseSources found a release with a revision",
+		"✓ prod: 1 release sources found a release with a revision",
 		"✓ prod: 1 Rollouts each drive an annotated Flux object",
 		"✓ prod: 1 GitHub tokens can write deployments",
 		"✓ fleet: one hub (prod)",
@@ -227,31 +227,53 @@ func TestCheckFluxMissing(t *testing.T) {
 	assertLines(t, out, "✗ dev: Flux is not installed. Fix: install Flux 2.6 or later")
 }
 
+func TestCheckDeprecatedReleaseSource(t *testing.T) {
+	k := healthyCluster(map[string]string{"name": "dev"}, nil)
+	k.objs["releasesources.kuberik.com -A"] = items(obj{
+		"metadata": testMeta("web", "old", nil, nil),
+		"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web"}},
+		"status":   obj{"newest": obj{"tag": "v1.2.3", "revision": "abc"}},
+	})
+	k.objs["httpreleasesources.kuberik.com -A"] = items(obj{
+		"metadata": testMeta("platform", "eks", nil, nil),
+		"spec":     obj{"url": "https://endoflife.date/api/v1/products/amazon-eks"},
+		"status":   obj{"newest": obj{"tag": "1.37", "revision": "abc"}},
+	})
+	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
+	if failed != 0 {
+		t.Errorf("a deprecated source is a warning, failed = %d\n%s", failed, out)
+	}
+	assertLines(t, out,
+		"! dev: ReleaseSource web/old is deprecated. Fix: rename it to OCIReleaseSource (fields move out of spec.oci) before upgrading past kuberik 0.10; see docs/upgrade.md",
+		"✓ dev: 3 release sources found a release with a revision",
+	)
+}
+
 func TestCheckReleaseSources(t *testing.T) {
 	k := healthyCluster(map[string]string{"name": "dev"}, nil)
-	k.objs["releasesources.kuberik.com -A"] = items(
+	k.objs["ocireleasesources.kuberik.com -A"] = items(
 		obj{
 			"metadata": testMeta("web", "nomatch", nil, nil),
-			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}}},
+			"spec":     obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}},
 			"status":   obj{"lastSyncTime": "2026-12-12T10:00:00Z"},
 		},
 		obj{
 			"metadata": testMeta("web", "fresh", nil, nil),
-			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^v"}}},
+			"spec":     obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^v"}},
 		},
 		obj{
 			"metadata": testMeta("web", "norev", nil, nil),
-			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web"}},
+			"spec":     obj{"image": "ghcr.io/acme/web"},
 			"status":   obj{"newest": obj{"tag": "v1.2.3"}},
 		},
 		obj{
 			"metadata": testMeta("web", "down", nil, nil),
-			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/private"}},
+			"spec":     obj{"image": "ghcr.io/acme/private"},
 			"status":   obj{"conditions": []obj{{"type": "SourceReachable", "status": "False", "message": "UNAUTHORIZED"}}},
 		},
 		obj{
 			"metadata": testMeta("web", "viapolicy", nil, nil),
-			"spec":     obj{"oci": obj{"imagePolicyRef": obj{"name": "web"}}},
+			"spec":     obj{"imagePolicyRef": obj{"name": "web"}},
 			"status":   obj{"lastSyncTime": "2026-12-12T10:00:00Z"},
 		},
 	)
@@ -259,11 +281,11 @@ func TestCheckReleaseSources(t *testing.T) {
 	k.objs["imagerepositories.image.toolkit.fluxcd.io web -n web"] = obj{"spec": obj{"image": "ghcr.io/acme/web"}}
 	out, _ := run(t, fakeRemotes(t, 200, nil, []string{"latest", "sha-1a2b3c", "v1.0.0", "v1.1.0"}, nil), k)
 	assertLines(t, out,
-		`✗ dev: ReleaseSource web/nomatch found no release: none of 4 tags match "^main-" (latest: sha-1a2b3c, v1.0.0, v1.1.0). Fix: change filterTags.pattern or push a tag that matches`,
-		"! dev: ReleaseSource web/fresh not scanned yet. Fix: run kuberik check again in a minute",
-		"✗ dev: ReleaseSource web/norev: newest release v1.2.3 has no revision, so GitHub deployments and waves skip it. Fix: set org.opencontainers.image.revision",
-		"✗ dev: ReleaseSource web/down found no release: registry unreachable (UNAUTHORIZED). Fix: check spec.oci.image and spec.oci.secretRef",
-		`✗ dev: ReleaseSource web/viapolicy found no release: 2 of 4 tags match "^v" but none fit the policy`,
+		`✗ dev: OCIReleaseSource web/nomatch found no release: none of 4 tags match "^main-" (latest: sha-1a2b3c, v1.0.0, v1.1.0). Fix: change filterTags.pattern or push a tag that matches`,
+		"! dev: OCIReleaseSource web/fresh not scanned yet. Fix: run kuberik check again in a minute",
+		"✗ dev: OCIReleaseSource web/norev: newest release v1.2.3 has no revision, so GitHub deployments and waves skip it. Fix: set org.opencontainers.image.revision",
+		"✗ dev: OCIReleaseSource web/down found no release: registry unreachable (UNAUTHORIZED). Fix: check spec.image and spec.secretRef",
+		`✗ dev: OCIReleaseSource web/viapolicy found no release: 2 of 4 tags match "^v" but none fit the policy`,
 	)
 }
 
@@ -324,9 +346,9 @@ func TestCheckFleetProblems(t *testing.T) {
 		env("web", "prod", "eu", 1, "acme/web", true))
 	b := healthyCluster(map[string]string{"name": "staging-eu", "url": "https://staging.example.com", "hubUrl": "https://eu.example.com"},
 		env("web", "production", "eu", 3, "acme/web-old", true))
-	b.objs["releasesources.kuberik.com -A"] = items(obj{
+	b.objs["ocireleasesources.kuberik.com -A"] = items(obj{
 		"metadata": testMeta("web", "web", nil, nil),
-		"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web-fork"}},
+		"spec":     obj{"image": "ghcr.io/acme/web-fork"},
 		"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc"}},
 	})
 	dash := map[string]dashboardProbe{"https://staging.example.com": {err: errors.New("TLS certificate expired")}}
@@ -334,7 +356,7 @@ func TestCheckFleetProblems(t *testing.T) {
 	assertLines(t, out,
 		"✗ prod-eu → staging-eu: dashboard unreachable (https://staging.example.com: TLS certificate expired). Fix: fix the spoke's ingress or certificate",
 		"✗ environment web: backend.project differs: acme/web in prod-eu; acme/web-old in staging-eu",
-		"✗ environment web: prod ReleaseSource image differs: ghcr.io/acme/web in prod-eu; ghcr.io/acme/web-fork in staging-eu",
+		"✗ environment web: prod release source image differs: ghcr.io/acme/web in prod-eu; ghcr.io/acme/web-fork in staging-eu",
 		"✗ environment web: site prod/eu is claimed by prod-eu:web/web, staging-eu:web/web. Fix: give each cluster its own spec.site",
 		"✗ environment web: prod has no wave 2 (waves 1, 3)",
 		`✗ fleet: tier prod is spelled "prod" in prod-eu and "production" in staging-eu`,
@@ -346,9 +368,9 @@ func TestCheckPerTierManifestImagesAgree(t *testing.T) {
 		env("web", "prod", "", 1, "acme/web", true))
 	spoke := healthyCluster(map[string]string{"name": "dev", "url": "https://dev.example.com", "hubUrl": "https://prod.example.com"},
 		env("web", "dev", "", 1, "acme/web", true))
-	spoke.objs["releasesources.kuberik.com -A"] = items(obj{
+	spoke.objs["ocireleasesources.kuberik.com -A"] = items(obj{
 		"metadata": testMeta("web", "web", nil, nil),
-		"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web/dev/manifests"}},
+		"spec":     obj{"image": "ghcr.io/acme/web/dev/manifests"},
 		"status":   obj{"newest": obj{"tag": "main-1", "revision": "abc"}},
 	})
 	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), hub, spoke)

@@ -8,11 +8,11 @@ import (
 )
 
 var (
-	initName                 string
-	initImagePolicy          string
-	initImagePolicyNamespace string
-	initBakeTime             string
-	initRollout              string
+	initName     string
+	initSource   string
+	initImage    string
+	initBakeTime string
+	initRollout  string
 )
 
 var initCmd = &cobra.Command{
@@ -21,21 +21,29 @@ var initCmd = &cobra.Command{
 	Long: `Print a starter manifest to stdout for one of the Kuberik kinds.
 
 Examples:
+  kuberik init source --name my-app --image ghcr.io/acme/my-app > source.yaml
   kuberik init rollout --name my-app > rollout.yaml
   kuberik init gate --name my-app-approval > gate.yaml
   kuberik init schedule --name business-hours > schedule.yaml
 
-The KIND must be one of: rollout, gate, schedule, healthcheck.
+The KIND must be one of: source, rollout, gate, schedule, healthcheck.
+"source" writes an OCIReleaseSource; a Rollout names it with spec.releaseSourceRef.
 
-To write every file that deploys an app (ReleaseSource, Rollout, Flux
+To write every file that deploys an app (OCIReleaseSource, Rollout, Flux
 objects and Environments), use "kuberik init app".`,
 	Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
-	ValidArgs: []string{"rollout", "gate", "schedule", "healthcheck"},
+	ValidArgs: []string{"source", "rollout", "gate", "schedule", "healthcheck"},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var tmpl string
 		switch args[0] {
+		case "source":
+			tmpl = fmt.Sprintf(sourceTemplate, initName, namespace, initImage)
 		case "rollout":
-			tmpl = fmt.Sprintf(rolloutTemplate, initName, namespace, initImagePolicy, initBakeTime)
+			src := initSource
+			if src == "" {
+				src = initName
+			}
+			tmpl = fmt.Sprintf(rolloutTemplate, initName, namespace, src, initBakeTime)
 		case "gate":
 			rollout := initRollout
 			if rollout == "" {
@@ -60,13 +68,27 @@ objects and Environments), use "kuberik init app".`,
 	},
 }
 
+const sourceTemplate = `# Lists the image's tags; the policy picks which one is newest.
+apiVersion: kuberik.com/v1alpha1
+kind: OCIReleaseSource
+metadata:
+  name: %s
+  namespace: %s
+spec:
+  image: %s
+  policy:
+    semver:
+      range: ">=0.0.0"
+`
+
 const rolloutTemplate = `apiVersion: kuberik.com/v1alpha1
 kind: Rollout
 metadata:
   name: %s
   namespace: %s
 spec:
-  releasesImagePolicy:
+  releaseSourceRef:
+    kind: OCIReleaseSource
     name: %s
   versionHistoryLimit: 10
   bakeTime: %s
@@ -122,8 +144,8 @@ spec:
 
 func init() {
 	initCmd.Flags().StringVar(&initName, "name", "my-app", "Name to set in metadata.name")
-	initCmd.Flags().StringVar(&initImagePolicy, "image-policy", "my-app", "ImagePolicy name (Rollout only). Must live in the same namespace as the Rollout in the current CRD; this flag stays for forward-compat.")
-	initCmd.Flags().StringVar(&initImagePolicyNamespace, "image-policy-namespace", "", "(unused) reserved for forward-compat")
+	initCmd.Flags().StringVar(&initSource, "source", "", "OCIReleaseSource name (Rollout only). Defaults to --name.")
+	initCmd.Flags().StringVar(&initImage, "image", "ghcr.io/example/my-app", "OCI image to list (source only)")
 	initCmd.Flags().StringVar(&initBakeTime, "bake-time", "10m", "Bake duration (Rollout only)")
 	initCmd.Flags().StringVar(&initRollout, "rollout", "", "Rollout name to reference (gate/schedule only). Defaults to --name.")
 	rootCmd.AddCommand(initCmd)
