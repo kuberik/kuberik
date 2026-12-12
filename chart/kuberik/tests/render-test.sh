@@ -92,6 +92,12 @@ check "gateway auth: one hostname when hosts match" "$([ "$(echo "$out" | count 
 out=$(t $GW --set auth.canonicalHost=login.example.com)
 check "gateway auth: /oauth2 on sign-in host and dashboard host" "$(has "$out" '^    - "login.example.com"$' && [ "$(echo "$out" | count '^    - "d.example.com"$')" = 2 ]; echo $?)"
 
+# Private CA for the dashboard.
+dash=$(t --set dashboard.enabled=true --show-only templates/dashboard.yaml)
+check "no caConfigMap: no SSL_CERT_DIR, no volumes" "$([ "$(echo "$dash" | count 'SSL_CERT_DIR|volumes:')" = 0 ] && echo 0 || echo 1)"
+dash=$(t --set dashboard.enabled=true --set dashboard.caConfigMap=idp-ca --show-only templates/dashboard.yaml)
+check "caConfigMap: mounted and trusted with the system CAs" "$(has "$dash" 'value: /etc/ssl/kuberik:/etc/ssl/certs' && has "$dash" 'mountPath: /etc/ssl/kuberik' && has "$dash" 'name: "idp-ca"'; echo $?)"
+
 # notes ARGS...: NOTES.txt as rendered with ARGS. helm template skips
 # NOTES.txt, so a scratch copy of the chart renders it into a ConfigMap.
 notes() {

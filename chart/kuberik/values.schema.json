@@ -138,6 +138,9 @@
             "type": "string"
           }
         },
+        "caConfigMap": {
+          "type": "string"
+        },
         "githubApp": {
           "type": "object",
           "properties": {

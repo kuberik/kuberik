@@ -454,9 +454,29 @@ spec:
                   key: clientSecret
                   optional: true
             {{- end }}
+            {{- if .Values.dashboard.caConfigMap }}
+            # Trust ca.crt on top of the system CAs (OIDC issuer, spokes).
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/kuberik:/etc/ssl/certs
+            {{- end }}
           resources:
             {{- toYaml .Values.dashboard.resources | nindent 12 }}
+          {{- with .Values.dashboard.caConfigMap }}
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/ssl/kuberik
+              readOnly: true
+          {{- end }}
       serviceAccountName: rollout-dashboard
+      {{- with .Values.dashboard.caConfigMap }}
+      volumes:
+        - name: ca
+          configMap:
+            name: {{ . | quote }}
+            items:
+              - key: ca.crt
+                path: ca.crt
+      {{- end }}
       {{- with .Values.dashboard.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
