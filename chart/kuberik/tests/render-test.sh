@@ -148,5 +148,12 @@ n=$(notes --set dashboard.enabled=true --set dashboard.ingress.enabled=true --se
 check "notes: sign-in, no warning" "$(! has "$n" 'WARNING: the dashboard is exposed'; echo $?)"
 n=$(notes --set dashboard.enabled=true)
 check "notes: port-forward only, no exposure warning" "$(! has "$n" 'WARNING: the dashboard is exposed'; echo $?)"
+check "notes: port-forward when not exposed" "$(has "$n" 'kubectl port-forward'; echo $?)"
+chartver=$(awk '/^version:/{print $2}' "$CHART/Chart.yaml"); appver=$(awk '/^appVersion:/{gsub(/"/,"",$2); print $2}' "$CHART/Chart.yaml")
+check "notes: Kuberik version is the chart version, not appVersion" "$(has "$n" "Kuberik $chartver installed" && ! has "$n" "Kuberik $appver installed"; echo $?)"
+n=$(notes --set dashboard.enabled=true --set dashboard.ingress.enabled=true --set dashboard.ingress.host=d.example.com)
+check "notes: ingress prints host, no port-forward" "$(has "$n" 'Ingress at host d.example.com' && ! has "$n" 'kubectl port-forward'; echo $?)"
+n=$(notes --set dashboard.enabled=true --set dashboard.gateway.enabled=true --set dashboard.gateway.parentRef.name=eg --set dashboard.gateway.hostname=g.example.com)
+check "notes: gateway prints host, no port-forward" "$(has "$n" 'Gateway at host g.example.com' && ! has "$n" 'kubectl port-forward'; echo $?)"
 
 exit $fail
