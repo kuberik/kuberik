@@ -4,59 +4,33 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	allInstallURL = "https://github.com/kuberik/kuberik/config/install"
-)
-
-// coreInstallURLs are the controllers every install needs: the
-// rollout-controller, and the release-controller that serves the
-// ReleaseSource objects Rollouts read their releases from.
-var coreInstallURLs = []string{
-	"https://github.com/kuberik/rollout-controller/releases/latest/download/install.yaml",
-	"https://github.com/kuberik/release-controller/releases/latest/download/install.yaml",
-}
-
-var installAll bool
+var installFlags installOpts
 
 var installCmd = &cobra.Command{
 	Use:   "install",
 	Short: "Install Kuberik on the current cluster",
-	Long: `Install Kuberik on the cluster the current kubeconfig points at.
+	Long: `Install the Kuberik Helm chart on the cluster the current kubeconfig points at.
 
-By default installs the core controllers: the rollout-controller and the
-release-controller. Pass --all to install the bundle with all integration
-controllers (Datadog, OpenKruise, environment-controller).`,
+Runs helm upgrade --install of oci://ghcr.io/kuberik/charts/kuberik into the
+kuberik-system namespace, at the chart version that matches this CLI (CLI
+0.10.0 installs chart 0.10.0). Run it again to upgrade. By default this is the
+core controllers: the rollout-controller and the release-controller. Pass
+--all to also turn on the integration controllers (Datadog, OpenKruise,
+environment-controller).
+
+--set and -f are passed to helm, so any chart value can be changed:
+
+  kuberik install --set dashboard.enabled=true -f my-values.yaml
+
+A dev build of the CLI has no release version: pass --version. Requires helm
+on PATH.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := requireKubectl(); err != nil {
-			return err
-		}
-		return runInstall(installAll)
+		return runInstall(installFlags)
 	},
 }
 
-// installArgs returns one kubectl invocation per manifest to apply.
-func installArgs(all bool) [][]string {
-	if all {
-		return [][]string{applyArgs("-k", allInstallURL)}
-	}
-	out := make([][]string, 0, len(coreInstallURLs))
-	for _, u := range coreInstallURLs {
-		out = append(out, applyArgs("-f", u))
-	}
-	return out
-}
-
-// runInstall applies the core controllers, or the full bundle when all is set.
-func runInstall(all bool) error {
-	for _, args := range installArgs(all) {
-		if err := kubectl(args...).Run(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func init() {
-	installCmd.Flags().BoolVar(&installAll, "all", false, "Install all integration controllers in addition to core")
+	addInstallFlags(installCmd, &installFlags)
 	rootCmd.AddCommand(installCmd)
 }
