@@ -177,8 +177,9 @@ type releaseSource struct {
 			Tag      string `json:"tag"`
 			Revision string `json:"revision"`
 		} `json:"newest"`
-		Count      int32       `json:"count"`
-		Conditions []condition `json:"conditions"`
+		Count        int32       `json:"count"`
+		LastSyncTime string      `json:"lastSyncTime"`
+		Conditions   []condition `json:"conditions"`
 	} `json:"status"`
 }
 
