@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -437,6 +439,32 @@ func TestRolloutRefs(t *testing.T) {
 	if strings.Join(got, ",") != "a,b" {
 		t.Errorf("rolloutRefs = %v, want [a b]", got)
 	}
+}
+
+// TestCheckEnvironmentControllerFixPinsChartVersion: the fix keeps the
+// installed (prerelease) chart version instead of resolving to stable.
+func TestCheckEnvironmentControllerFixPinsChartVersion(t *testing.T) {
+	k := healthyCluster(map[string]string{"name": "dev"}, env("web", "dev", "", 1, "acme/web", true))
+	deps := k.objs["deployments -A"].(obj)["items"].([]any)
+	var kept []any
+	for _, d := range deps {
+		if d.(obj)["metadata"].(obj)["name"] != "environment-controller" {
+			kept = append(kept, d)
+		}
+	}
+	k.objs["deployments -A"] = items(kept...)
+
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	zw.Write([]byte(`{"chart":{"metadata":{"name":"kuberik","version":"0.10.0-rc.13"}}}`))
+	zw.Close()
+	rel := base64.StdEncoding.EncodeToString([]byte(base64.StdEncoding.EncodeToString(gz.Bytes())))
+	k.objs["secrets -A -l owner=helm,status=deployed"] = items(obj{
+		"metadata": obj{"name": "sh.helm.release.v1.kuberik.v3", "namespace": "kuberik-system", "labels": obj{"name": "kuberik"}},
+		"data":     obj{"release": rel},
+	})
+	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --version 0.10.0-rc.13 --set integrations.environment.enabled=true")
 }
 
 // TestCheckEnvironmentsWithoutController: Environments that nothing reconciles fail.
