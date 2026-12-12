@@ -212,7 +212,7 @@ spec:
                   controller keeps walking older tags in policy-descending order.
                 type: boolean
               conditions:
-                description: 'Conditions: Ready, SourceReachable, Syncing.'
+                description: 'Conditions: Ready, SourceReachable, Syncing, RevisionFound.'
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
