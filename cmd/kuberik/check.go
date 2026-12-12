@@ -22,7 +22,9 @@ policies, that each ReleaseSource found a release with a revision, that each
 Rollout drives an annotated Flux object, and that each Environment's GitHub
 token works.
 
-Across clusters: exactly one hub, unique cluster names, the hub reaches each
+Across clusters, within one fleet (a hub and the spokes whose dashboard.hubUrl
+is its dashboard.url; clusters with no such link are checked on their own):
+exactly one hub, unique cluster names, the hub reaches each
 spoke dashboard over valid HTTPS (checked from this machine), and
 Environments with the same name agree on project, image, sites, waves and
 tier names.
@@ -107,11 +109,22 @@ func runCheck(ctx context.Context, w io.Writer, cs []*cluster, r remotes, now ti
 	wg.Wait()
 
 	var groups [][]finding
+	var heads []string // heading line printed above groups[i], "" for none
 	for _, c := range cs {
 		groups = append(groups, c.checks(ctx, r))
+		heads = append(heads, "")
 	}
-	if len(cs) > 1 || (len(cs) == 1 && cs[0].info["hubUrl"] != "") {
-		groups = append(groups, fleetChecks(ctx, cs, r, now))
+	fleets, alone := groupFleets(cs)
+	for _, f := range fleets {
+		groups = append(groups, fleetChecks(ctx, f, r, now))
+		head := "Fleet: " + clusterNames(f) + " (hub and spokes, checked together)"
+		if len(f) == 1 {
+			head = "Fleet: " + clusterNames(f) + " (a spoke; its hub is not among the checked clusters)"
+		}
+		heads = append(heads, head)
+	}
+	if len(fleets) > 0 && len(alone) > 0 {
+		fmt.Fprintf(w, "Standalone, checked on their own: %s\n\n", clusterNames(alone))
 	}
 
 	failed, warned := 0, 0
@@ -121,6 +134,9 @@ func runCheck(ctx context.Context, w io.Writer, cs []*cluster, r remotes, now ti
 		}
 		if i > 0 {
 			fmt.Fprintln(w)
+		}
+		if heads[i] != "" {
+			fmt.Fprintln(w, heads[i])
 		}
 		for _, f := range g {
 			fmt.Fprintln(w, f)
