@@ -17,7 +17,7 @@ resources:
   # Release source (required for Rollouts to get releases; reconciles ReleaseSource objects that Rollouts
   # reference via spec.releaseSourceRef). The release process uncomments and pins
   # this with hack/set-chart-versions.sh once the release exists:
-  - https://github.com/kuberik/release-controller/releases/download/v0.2.0-rc.2/install.yaml
+  - https://github.com/kuberik/release-controller/releases/download/v0.2.0-rc.3/install.yaml
 
   # Integrations (optional - comment out what you don't need)
   - https://github.com/kuberik/openkruise-controller/releases/download/v0.5.0-rc.1/install.yaml
