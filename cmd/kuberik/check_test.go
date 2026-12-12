@@ -231,6 +231,11 @@ func TestCheckReleaseSources(t *testing.T) {
 		obj{
 			"metadata": testMeta("web", "nomatch", nil, nil),
 			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^main-"}}},
+			"status":   obj{"lastSyncTime": "2026-12-12T10:00:00Z"},
+		},
+		obj{
+			"metadata": testMeta("web", "fresh", nil, nil),
+			"spec":     obj{"oci": obj{"image": "ghcr.io/acme/web", "filterTags": obj{"pattern": "^v"}}},
 		},
 		obj{
 			"metadata": testMeta("web", "norev", nil, nil),
@@ -245,6 +250,7 @@ func TestCheckReleaseSources(t *testing.T) {
 		obj{
 			"metadata": testMeta("web", "viapolicy", nil, nil),
 			"spec":     obj{"oci": obj{"imagePolicyRef": obj{"name": "web"}}},
+			"status":   obj{"lastSyncTime": "2026-12-12T10:00:00Z"},
 		},
 	)
 	k.objs["imagepolicies.image.toolkit.fluxcd.io web -n web"] = obj{"spec": obj{"imageRepositoryRef": obj{"name": "web"}, "filterTags": obj{"pattern": "^v"}}}
@@ -252,6 +258,7 @@ func TestCheckReleaseSources(t *testing.T) {
 	out, _ := run(t, fakeRemotes(t, 200, nil, []string{"latest", "sha-1a2b3c", "v1.0.0", "v1.1.0"}, nil), k)
 	assertLines(t, out,
 		`✗ dev: ReleaseSource web/nomatch found no release: none of 4 tags match "^main-" (latest: sha-1a2b3c, v1.0.0, v1.1.0). Fix: change filterTags.pattern or push a tag that matches`,
+		"! dev: ReleaseSource web/fresh not scanned yet. Fix: run kuberik check again in a minute",
 		"✗ dev: ReleaseSource web/norev: newest release v1.2.3 has no revision, so GitHub deployments and waves skip it. Fix: set org.opencontainers.image.revision",
 		"✗ dev: ReleaseSource web/down found no release: registry unreachable (UNAUTHORIZED). Fix: check spec.oci.image and spec.oci.secretRef",
 		`✗ dev: ReleaseSource web/viapolicy found no release: 2 of 4 tags match "^v" but none fit the policy`,

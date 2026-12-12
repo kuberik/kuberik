@@ -407,6 +407,11 @@ func (c *cluster) whyNoRelease(ctx context.Context, r remotes, rs releaseSource,
 	if cond := findCondition(rs.Status.Conditions, "SourceReachable"); cond != nil && cond.Status == "False" {
 		return finding{fail, scope, fmt.Sprintf("%s found no release: registry unreachable (%s)", what, cond.Message), "check spec.oci.image and spec.oci.secretRef"}
 	}
+	if rs.Status.LastSyncTime == "" {
+		// The controller sets lastSyncTime after its first successful scan, and
+		// SourceReachable=False after a failed one: neither means no scan yet.
+		return finding{warn, scope, what + " not scanned yet", "run kuberik check again in a minute"}
+	}
 	image, filter, err := c.sourceImage(ctx, rs)
 	if err != nil {
 		return finding{fail, scope, fmt.Sprintf("%s found no release (%v)", what, err), "fix the referenced object"}
