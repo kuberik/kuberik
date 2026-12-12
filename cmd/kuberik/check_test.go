@@ -202,7 +202,7 @@ func TestCheckFluxAndInstall(t *testing.T) {
 	assertLines(t, out,
 		"✗ dev: Flux 2.5 is too old for kuberik. Fix: upgrade Flux to 2.6 or later",
 		"✗ dev: missing CRDs rolloutgates.kuberik.com,",
-		"✗ dev: rollout-controller is not ready. Fix: kubectl -n kuberik-system describe deployment rollout-controller",
+		"✗ dev: rollout-controller is not ready. Fix: kubectl --context ctx-a -n kuberik-system describe deployment rollout-controller",
 		"✗ dev: release-controller is not installed",
 		"✗ dev: admission policy kuberik-approval-gate-guard, kuberik-rolloutapproval-by missing",
 	)
@@ -295,7 +295,7 @@ func TestCheckEnvironmentTokens(t *testing.T) {
 		secret any
 		want   string
 	}{
-		{"missing secret", 200, nil, false, nil, "✗ dev: Secret web/github-token for acme/web does not exist. Fix: kubectl -n web create secret generic github-token --from-literal=token=<GitHub token>"},
+		{"missing secret", 200, nil, false, nil, "✗ dev: Secret web/github-token for acme/web does not exist. Fix: kubectl --context ctx-a -n web create secret generic github-token --from-literal=token=<GitHub token>"},
 		{"no token key", 200, nil, false, obj{"data": obj{"other": []byte("x")}}, "✗ dev: Secret web/github-token for acme/web has no token key"},
 		{"expired", 401, nil, false, "", "✗ dev: Secret web/github-token for acme/web: GitHub rejects the token (expired or revoked)"},
 		{"no access", 404, nil, false, "", "✗ dev: Secret web/github-token for acme/web: the token cannot see acme/web"},
@@ -505,7 +505,7 @@ func TestCheckEnvironmentControllerFixPinsChartVersion(t *testing.T) {
 		"data":     obj{"release": rel},
 	})
 	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
-	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --version 0.10.0-rc.13 --set integrations.environment.enabled=true")
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --version 0.10.0-rc.13 --kube-context ctx-a --set integrations.environment.enabled=true")
 }
 
 // TestCheckEnvironmentsWithoutController: Environments that nothing reconciles fail.
@@ -520,7 +520,7 @@ func TestCheckEnvironmentsWithoutController(t *testing.T) {
 	}
 	k.objs["deployments -A"] = items(kept...)
 	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
-	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true")
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --kube-context ctx-a --set integrations.environment.enabled=true")
 	if failed != 1 {
 		t.Errorf("failed = %d, want 1", failed)
 	}
@@ -528,5 +528,28 @@ func TestCheckEnvironmentsWithoutController(t *testing.T) {
 	out, _ = run(t, fakeRemotes(t, 200, nil, nil, nil), healthyCluster(map[string]string{"name": "dev"}, env("web", "dev", "", 1, "acme/web", true)))
 	if strings.Contains(out, "environment-controller is not installed") {
 		t.Errorf("controller installed, still flagged:\n%s", out)
+	}
+}
+
+// Fix commands must hit the cluster they were found on, not whatever the
+// current kube context is.
+func TestCheckFixCommandsTargetTheCheckedContext(t *testing.T) {
+	k := healthyCluster(map[string]string{"name": "prod"}, env("web", "prod", "", 1, "acme/web", true))
+	k.objs["deployments -A"] = items(
+		deploy("flux-system", "app", "source-controller", "ghcr.io/fluxcd/source-controller:v1.7.0", 1),
+		deploy("kuberik-system", "app.kubernetes.io/name", "rollout-controller", "x", 0),
+	)
+	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
+	assertLines(t, out,
+		"Fix: kubectl --context ctx-a -n kuberik-system describe deployment rollout-controller",
+		"--kube-context ctx-a --set integrations.environment.enabled=true",
+	)
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "kubectl ") && !strings.Contains(line, "kubectl --context ctx-a ") {
+			t.Errorf("kubectl fix without --context: %s", line)
+		}
+		if strings.Contains(line, "helm upgrade") && !strings.Contains(line, "--kube-context ctx-a") {
+			t.Errorf("helm fix without --kube-context: %s", line)
+		}
 	}
 }

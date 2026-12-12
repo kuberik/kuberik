@@ -20,8 +20,8 @@ type helmRelease struct {
 // upgradeCommand is the `helm upgrade` that keeps the installed chart version
 // and sets one value. It names the chart by its OCI reference, which works
 // whether the release came from a Helm repo or from `kuberik install` (which
-// adds no repo). Without a known release it falls back to the defaults.
-func (r *helmRelease) upgradeCommand(set string) string {
+// adds no repo), and targets kubeContext explicitly. Without a known release it falls back to the defaults.
+func (r *helmRelease) upgradeCommand(kubeContext, set string) string {
 	name, ns, version := "kuberik", "kuberik-system", ""
 	if r != nil {
 		name, ns, version = r.name, r.namespace, r.version
@@ -29,6 +29,9 @@ func (r *helmRelease) upgradeCommand(set string) string {
 	cmd := fmt.Sprintf("helm upgrade %s %s -n %s --reuse-values", name, chartRef, ns)
 	if version != "" {
 		cmd += " --version " + version
+	}
+	if kubeContext != "" {
+		cmd += " --kube-context " + kubeContext
 	}
 	return cmd + " --set " + set
 }
