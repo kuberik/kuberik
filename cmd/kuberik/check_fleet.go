@@ -26,6 +26,63 @@ func fleetChecks(ctx context.Context, cs []*cluster, r remotes, now time.Time) [
 
 const fleet = "fleet"
 
+func clusterNames(cs []*cluster) string {
+	n := make([]string, len(cs))
+	for i, c := range cs {
+		n[i] = c.name()
+	}
+	return strings.Join(n, ", ")
+}
+
+// groupFleets splits the clusters into fleets and standalone clusters. A
+// spoke (dashboard hubUrl set) belongs to the hub whose dashboard url equals
+// its hubUrl; when no checked hub matches and exactly one hub is checked, it
+// joins that one so a mistyped hubUrl is reported. A hub without spokes is
+// standalone. A spoke whose hub is not among the checked clusters is a fleet
+// of its own, so its hub link is still checked.
+func groupFleets(cs []*cluster) (fleets [][]*cluster, alone []*cluster) {
+	trim := func(u string) string { return strings.TrimSuffix(u, "/") }
+	var hubs []*cluster
+	for _, c := range cs {
+		if c.err == nil && c.hasDashboard() && c.info["hubUrl"] == "" {
+			hubs = append(hubs, c)
+		}
+	}
+	members := map[*cluster][]*cluster{} // hub -> spokes
+	placed := map[*cluster]bool{}
+	for _, c := range cs {
+		if c.err != nil || !c.hasDashboard() || c.info["hubUrl"] == "" {
+			continue
+		}
+		var hub *cluster
+		for _, h := range hubs {
+			if h.info["url"] != "" && trim(h.info["url"]) == trim(c.info["hubUrl"]) {
+				hub = h
+			}
+		}
+		if hub == nil && len(hubs) == 1 {
+			hub = hubs[0]
+		}
+		if hub == nil {
+			continue
+		}
+		members[hub] = append(members[hub], c)
+		placed[c] = true
+	}
+	for _, c := range cs {
+		switch spokes := members[c]; {
+		case len(spokes) > 0:
+			fleets = append(fleets, append([]*cluster{c}, spokes...))
+		case placed[c]:
+		case c.err == nil && c.hasDashboard() && c.info["hubUrl"] != "":
+			fleets = append(fleets, []*cluster{c}) // orphan spoke
+		default:
+			alone = append(alone, c)
+		}
+	}
+	return fleets, alone
+}
+
 func checkHubAndNames(cs []*cluster) []finding {
 	var hubs, dash []*cluster
 	for _, c := range cs {

@@ -358,14 +358,48 @@ func TestCheckPerTierManifestImagesAgree(t *testing.T) {
 }
 
 func TestCheckHubsAndNames(t *testing.T) {
-	a := healthyCluster(map[string]string{"name": "prod", "url": "https://a.example.com"}, nil)
-	b := healthyCluster(map[string]string{"name": "prod", "url": "https://b.example.com"}, nil)
-	c := healthyCluster(map[string]string{"url": "https://c.example.com", "hubUrl": "https://wrong.example.com"}, nil)
-	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), a, b, c)
+	hub := healthyCluster(map[string]string{"name": "prod", "url": "https://prod.example.com"}, nil)
+	b := healthyCluster(map[string]string{"name": "dev", "url": "https://b.example.com", "hubUrl": "https://prod.example.com"}, nil)
+	c := healthyCluster(map[string]string{"name": "dev", "url": "https://c.example.com", "hubUrl": "https://prod.example.com"}, nil)
+	d := healthyCluster(map[string]string{"url": "https://d.example.com", "hubUrl": "https://prod.example.com"}, nil)
+	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), hub, b, c, d)
 	assertLines(t, out,
-		"✗ fleet: 2 hubs (prod, prod). Fix: set dashboard.hubUrl on every cluster except the hub",
-		"✗ fleet: no cluster name on ctx-c. Fix: set dashboard.clusterName",
-		`✗ fleet: cluster name "prod" used by ctx-a, ctx-b`,
+		"Fleet: prod, dev, dev, ctx-d",
+		"✓ fleet: one hub (prod)",
+		"✗ fleet: no cluster name on ctx-d. Fix: set dashboard.clusterName",
+		`✗ fleet: cluster name "dev" used by ctx-b, ctx-c`,
+	)
+}
+
+// Two unrelated single-cluster installs are not a fleet: no hub, name or
+// environment checks across them, even when both are "hubs" or unnamed.
+func TestCheckUnrelatedClustersAreNotAFleet(t *testing.T) {
+	a := healthyCluster(map[string]string{"url": "https://a.example.com"}, env("web", "prod", "eu", 1, "acme/web", true))
+	b := healthyCluster(map[string]string{"url": "https://b.example.com"}, env("web", "dev", "eu", 3, "acme/other", true))
+	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), a, b)
+	if failed != 0 {
+		t.Fatalf("failed = %d, want 0\n%s", failed, out)
+	}
+	assertLines(t, out, "All checks passed on 2 clusters.")
+	for _, bad := range []string{"fleet:", "Fleet:", "no cluster name", "hubs"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("output must not mention %q\n%s", bad, out)
+		}
+	}
+}
+
+func TestCheckFleetAndStandaloneSideBySide(t *testing.T) {
+	hub := healthyCluster(map[string]string{"name": "prod", "url": "https://prod.example.com"}, nil)
+	spoke := healthyCluster(map[string]string{"name": "dev", "url": "https://dev.example.com", "hubUrl": "https://prod.example.com/"}, nil)
+	lone := healthyCluster(map[string]string{"url": "https://lone.example.com"}, nil)
+	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), hub, lone, spoke)
+	if failed != 0 {
+		t.Fatalf("failed = %d, want 0\n%s", failed, out)
+	}
+	assertLines(t, out,
+		"Standalone, checked on their own: ctx-b",
+		"Fleet: prod, dev (hub and spokes, checked together)",
+		"✓ prod → dev: https://dev.example.com answers over valid TLS",
 	)
 }
 
