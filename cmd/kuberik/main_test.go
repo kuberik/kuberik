@@ -128,3 +128,20 @@ func TestInitAppErrorIsReturned(t *testing.T) {
 		t.Errorf("printed %q, want the missing argument", buf.String())
 	}
 }
+
+// TestKubectlGlobalArgs: --kubeconfig and --context reach every kubectl call.
+func TestKubectlGlobalArgs(t *testing.T) {
+	prev, prevCtx := kubeconfig, kubeContext
+	defer func() { kubeconfig, kubeContext = prev, prevCtx }()
+	kubeconfig, kubeContext = "", ""
+	if got := kubectl("get", "pods").Args; strings.Join(got[1:], " ") != "get pods" {
+		t.Errorf("no flags: args = %v", got)
+	}
+	kubeconfig, kubeContext = "/k/cfg", "staging"
+	if got := strings.Join(kubectl("get", "pods").Args[1:], " "); got != "--kubeconfig /k/cfg --context staging get pods" {
+		t.Errorf("args = %q", got)
+	}
+	if f := rootCmd.PersistentFlags().Lookup("context"); f == nil {
+		t.Error("--context is not a global flag")
+	}
+}

@@ -410,15 +410,15 @@ esac
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	prev := kubeconfig
-	kubeconfig = "/home/me/.kube/other"
-	defer func() { kubeconfig = prev }()
+	prev, prevCtx := kubeconfig, kubeContext
+	kubeconfig, kubeContext = "/home/me/.kube/other", "prod-eu"
+	defer func() { kubeconfig, kubeContext = prev, prevCtx }()
 
 	out, err := runKubectl([]byte("MANIFEST"), "-n", "hello-world", "create", "-f", "-")
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if got, want := string(out), "args: --kubeconfig /home/me/.kube/other -n hello-world create -f -\nMANIFEST"; got != want {
+	if got, want := string(out), "args: --kubeconfig /home/me/.kube/other --context prod-eu -n hello-world create -f -\nMANIFEST"; got != want {
 		t.Errorf("stdout = %q, want %q", got, want)
 	}
 	_, err = runKubectl(nil, "-n", "hello-world", "get", approvalResource, "missing", "-o", "json")
