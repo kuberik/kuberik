@@ -1,0 +1,37 @@
+{{- /*
+Read access to Kuberik's kinds in the built-in view ClusterRole (and so edit
+and admin, which include view), the way the release-controller
+(generated/release-controller.yaml) adds its own. A RoleBinding to view then
+shows a namespace's Rollouts in the dashboard.
+
+Nothing is added to edit: pinning, deploying, bypassing gates and approving
+change what ships, so they are granted only through roles you write.
+*/}}
+{{- if .Values.aggregateToView }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kuberik-aggregate-to-view
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: [kuberik.com]
+    resources:
+      - rollouts
+      - rolloutgates
+      - healthchecks
+      - rolloutschedules
+      - clusterrolloutschedules
+      - rolloutdependencies
+      - approvalpolicies
+      - clusterapprovalpolicies
+      - rolloutapprovals
+    verbs: [get, list, watch]
+  - apiGroups: [rollout.kuberik.com]
+    resources: [rollouttests]
+    verbs: [get, list, watch]
+  - apiGroups: [environments.kuberik.com]
+    resources: [environments]
+    verbs: [get, list, watch]
+{{- end }}

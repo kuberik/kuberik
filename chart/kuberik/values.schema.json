@@ -26,6 +26,9 @@
         }
       }
     },
+    "aggregateToView": {
+      "type": "boolean"
+    },
     "admissionPolicies": {
       "type": "object",
       "additionalProperties": false,

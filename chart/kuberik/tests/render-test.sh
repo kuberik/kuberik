@@ -98,6 +98,13 @@ check "no caConfigMap: no SSL_CERT_DIR, no volumes" "$([ "$(echo "$dash" | count
 dash=$(t --set dashboard.enabled=true --set dashboard.caConfigMap=idp-ca --show-only templates/dashboard.yaml)
 check "caConfigMap: mounted and trusted with the system CAs" "$(has "$dash" 'value: /etc/ssl/kuberik:/etc/ssl/certs' && has "$dash" 'mountPath: /etc/ssl/kuberik' && has "$dash" 'name: "idp-ca"'; echo $?)"
 
+# Kuberik kinds in the built-in view role, not edit.
+out=$(t --show-only templates/aggregated-roles.yaml)
+check "view aggregates kuberik reads" "$(echo "$out" | awk '/name: kuberik-aggregate-to-view$/{f=1} f&&/aggregate-to-view: "true"/{ok=1} /^---/{f=0} END{exit !ok}'; echo $?)"
+check "nothing aggregated into edit or admin" "$([ "$(echo "$out" | count 'aggregate-to-(edit|admin)')" = 0 ] && echo 0 || echo 1)"
+check "view grants reads only" "$([ "$(echo "$out" | count 'create|update|patch|delete')" = 0 ] && echo 0 || echo 1)"
+check "aggregateToView=false renders none" "$([ "$(t --set aggregateToView=false | count 'kuberik-aggregate-to-')" = 0 ] && echo 0 || echo 1)"
+
 # notes ARGS...: NOTES.txt as rendered with ARGS. helm template skips
 # NOTES.txt, so a scratch copy of the chart renders it into a ConfigMap.
 notes() {
