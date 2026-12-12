@@ -501,7 +501,8 @@ func printNextSteps(w io.Writer, o appOptions, dir string, written []string) err
 		fmt.Fprintf(&b, "  3. CI pushes %s tagged main-<short sha>-<commit unix time>\n", o.Image)
 		fmt.Fprintln(&b, "     (docker/metadata-action: type=raw,value=main-{{sha}}-{{commit_date 'X'}}).")
 	}
-	fmt.Fprintln(&b, "     Annotate the image index with org.opencontainers.image.revision (the commit SHA) and .source;")
+	fmt.Fprintln(&b, "     The image needs org.opencontainers.image.revision (the commit SHA) and .source. The labels")
+	fmt.Fprintln(&b, "     docker/metadata-action sets are enough; index annotations work too.")
 	fmt.Fprintln(&b, "     see https://kuberik.com/docs/releases/publish/")
 	if o.Helm != "" {
 		fmt.Fprintf(&b, "  4. Leave %s out of the HelmRelease and keep its first-install default in the chart's values.yaml.\n", o.ValuesPath)
