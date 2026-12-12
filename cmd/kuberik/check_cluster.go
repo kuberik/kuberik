@@ -88,6 +88,7 @@ type cluster struct {
 	rollouts    []rollout
 	targets     []fluxTarget
 	envs        []environment
+	release     *helmRelease // the installed kuberik chart, nil when not found
 }
 
 // name is the cluster's kuberik name (kuberik-cluster-info name), else the
@@ -159,6 +160,9 @@ func (c *cluster) load(ctx context.Context) {
 	var envs list[environment]
 	_ = getOptional(ctx, c.k, &envs, "environments.environments.kuberik.com", "-A")
 	c.envs = envs.Items
+	if len(c.envs) > 0 && c.controller("environment-controller") == nil {
+		c.release = findKuberikRelease(ctx, c.k)
+	}
 
 	for _, fk := range fluxTargetKinds {
 		var objs list[named]
@@ -234,7 +238,7 @@ func (c *cluster) checkEnvironmentController() []finding {
 	}
 	return []finding{{fail, c.name(),
 		fmt.Sprintf("%d Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments", len(c.envs)),
-		"helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true"}}
+		c.release.upgradeCommand("integrations.environment.enabled=true")}}
 }
 
 var imageTag = regexp.MustCompile(`:v?(\d+)\.(\d+)\.(\d+)`)
