@@ -4,16 +4,27 @@ import (
 	"bytes"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 )
 
+// testdataDir is absolute: runInitApp changes the working directory.
+var testdataDir, _ = filepath.Abs("testdata")
+
 var update = flag.Bool("update", false, "rewrite the golden files in testdata/")
 
 // runInitApp runs `kuberik init app` with args, writing under dir.
 func runInitApp(t *testing.T, dir string, args ...string) (string, error) {
+	t.Helper()
+	// Outside any Git repository the branch default is "main".
+	return runInitAppIn(t, t.TempDir(), dir, args...)
+}
+
+// runInitAppIn is runInitApp run from the working directory cwd.
+func runInitAppIn(t *testing.T, cwd, dir string, args ...string) (string, error) {
 	t.Helper()
 	// Reset flag state between runs: cobra keeps parsed values on globals.
 	for _, name := range []string{"image", "tags", "helm", "kustomize", "git-url", "repo", "dir"} {
@@ -21,9 +32,12 @@ func runInitApp(t *testing.T, dir string, args ...string) (string, error) {
 		initAppCmd.Flags().Lookup(name).Changed = false
 	}
 	appFlags.envs, appFlags.oneCluster, appFlags.force = nil, false, false
-	appFlags.branch, appFlags.variable, appFlags.valuesPath = "main", "APP_VERSION", "image.tag"
+	appFlags.branch, appFlags.variable, appFlags.valuesPath = "", "APP_VERSION", "image.tag"
 	namespace = "default"
 	rootCmd.PersistentFlags().Lookup("namespace").Changed = false
+
+	t.Chdir(cwd)
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(cwd))
 
 	out := &bytes.Buffer{}
 	rootCmd.SetOut(out)
@@ -109,7 +123,7 @@ func TestInitAppGolden(t *testing.T) {
 				}
 			}
 			got := readTree(t, dir)
-			golden := filepath.Join("testdata", "init-app", tc.name)
+			golden := filepath.Join(testdataDir, "init-app", tc.name)
 			if *update {
 				if err := os.RemoveAll(golden); err != nil {
 					t.Fatal(err)
@@ -202,5 +216,88 @@ func TestSplitImage(t *testing.T) {
 		if img != want[0] || tag != want[1] {
 			t.Errorf("splitImage(%q) = %q, %q; want %q, %q", in, img, tag, want[0], want[1])
 		}
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func TestDetectBranch(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Run("not a repository", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
+		if got := detectBranch(); got != "main" {
+			t.Errorf("got %q, want main", got)
+		}
+	})
+	t.Run("current branch without origin", func(t *testing.T) {
+		repo := t.TempDir()
+		git(t, repo, "init", "-b", "trunk")
+		t.Chdir(repo)
+		if got := detectBranch(); got != "trunk" {
+			t.Errorf("got %q, want trunk", got)
+		}
+	})
+	// origin has master as default; the clone checks out another branch.
+	origin := t.TempDir()
+	git(t, origin, "init", "-b", "master")
+	git(t, origin, "commit", "--allow-empty", "-m", "init")
+	t.Run("origin HEAD from the remote", func(t *testing.T) {
+		repo := t.TempDir()
+		git(t, repo, "init", "-b", "feature")
+		git(t, repo, "remote", "add", "origin", origin)
+		t.Chdir(repo)
+		if got := detectBranch(); got != "master" {
+			t.Errorf("got %q, want master", got)
+		}
+	})
+	t.Run("origin HEAD from a clone", func(t *testing.T) {
+		repo := filepath.Join(t.TempDir(), "clone")
+		git(t, filepath.Dir(repo), "clone", origin, repo)
+		git(t, repo, "checkout", "-b", "feature")
+		t.Chdir(repo)
+		if got := detectBranch(); got != "master" {
+			t.Errorf("got %q, want master", got)
+		}
+	})
+}
+
+func TestInitAppBranch(t *testing.T) {
+	origin := t.TempDir()
+	git(t, origin, "init", "-b", "master")
+	git(t, origin, "commit", "--allow-empty", "-m", "init")
+	repo := filepath.Join(t.TempDir(), "clone")
+	git(t, filepath.Dir(repo), "clone", origin, repo)
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"detected", nil, "branch: master"},
+		{"explicit wins", []string{"--branch", "release"}, "branch: release"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := t.TempDir()
+			args := append([]string{"hello", "--image", "ghcr.io/acme/hello"}, tc.args...)
+			if _, err := runInitAppIn(t, repo, out, args...); err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(filepath.Join(out, "flux.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), tc.want) {
+				t.Errorf("flux.yaml lacks %q:\n%s", tc.want, b)
+			}
+		})
 	}
 }

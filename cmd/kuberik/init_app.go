@@ -1,15 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -118,7 +121,7 @@ func init() {
 	f.StringVar(&appFlags.helm, "helm", "", "Deploy the Helm chart at this path in the Git repository")
 	f.StringVar(&appFlags.kustomize, "kustomize", "", `Deploy the kustomize directory at this path in the Git repository (default "./deploy", or "./deploy/{env}" with --env)`)
 	f.StringVar(&appFlags.gitURL, "git-url", "", "Git repository Flux reads the manifests from (default: derived from a ghcr.io image)")
-	f.StringVar(&appFlags.branch, "branch", "main", "Branch Flux reads")
+	f.StringVar(&appFlags.branch, "branch", "", `Branch Flux reads (default: the default branch of the Git repository in the current directory, else "main")`)
 	f.StringVar(&appFlags.project, "repo", "", "GitHub owner/repo the Environments report deployments to (default: from --git-url)")
 	f.StringVar(&appFlags.variable, "var", "APP_VERSION", "Kustomization substitute variable the Rollout sets")
 	f.StringVar(&appFlags.valuesPath, "values-path", "image.tag", "HelmRelease value the Rollout sets")
@@ -180,6 +183,9 @@ func newAppOptions(name, ns string) (appOptions, error) {
 		}
 		o.Envs = append(o.Envs, e)
 	}
+	if o.Branch == "" {
+		o.Branch = detectBranch()
+	}
 	if o.Helm == "" && o.Kustomize == "" {
 		o.Kustomize = "./deploy"
 		if len(o.Envs) > 0 {
@@ -204,6 +210,41 @@ func newAppOptions(name, ns string) (appOptions, error) {
 		return o, errors.New("--one-cluster needs --env")
 	}
 	return o, nil
+}
+
+// detectBranch returns the default branch of the Git repository in the
+// current directory: origin's HEAD (read locally, else asked from the remote),
+// else the checked-out branch, else "main".
+func detectBranch() string {
+	if out, err := gitOutput("symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil {
+		if b := strings.TrimPrefix(out, "origin/"); b != "" {
+			return b
+		}
+	}
+	if out, err := gitOutput("ls-remote", "--symref", "origin", "HEAD"); err == nil {
+		for _, line := range strings.Split(out, "\n") {
+			if b, ok := strings.CutPrefix(line, "ref: refs/heads/"); ok {
+				if b, _, _ = strings.Cut(b, "\t"); b != "" {
+					return b
+				}
+			}
+		}
+	}
+	if out, err := gitOutput("symbolic-ref", "--short", "HEAD"); err == nil && out != "" {
+		return out
+	}
+	return "main"
+}
+
+// gitOutput runs git in the current directory without prompting or waiting
+// long, and returns its trimmed stdout.
+func gitOutput(args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=true", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	out, err := cmd.Output()
+	return strings.TrimSpace(string(out)), err
 }
 
 // splitImage drops a tag or digest from an image reference and returns the tag.
