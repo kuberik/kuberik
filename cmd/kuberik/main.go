@@ -17,6 +17,9 @@ var (
 
 	// kubeconfig is the global flag for the path to a kubeconfig file.
 	kubeconfig string
+	// kubeContext is the global --context flag: the kubeconfig context every
+	// kubectl call uses. check reads it as a comma-separated list.
+	kubeContext string
 	// namespace is the global flag for the Kubernetes namespace.
 	namespace string
 )
@@ -32,6 +35,7 @@ var rootCmd = &cobra.Command{
 
 func init() {
 	rootCmd.PersistentFlags().StringVar(&kubeconfig, "kubeconfig", "", "Path to the kubeconfig file (defaults to $KUBECONFIG or ~/.kube/config)")
+	rootCmd.PersistentFlags().StringVar(&kubeContext, "context", "", "Kubeconfig context to use (defaults to the current context; check accepts a comma-separated list)")
 	rootCmd.PersistentFlags().StringVarP(&namespace, "namespace", "n", "default", "Kubernetes namespace")
 }
 

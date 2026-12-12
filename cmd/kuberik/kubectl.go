@@ -6,14 +6,23 @@ import (
 	"os/exec"
 )
 
-// kubectl returns an exec.Cmd configured with the global kubeconfig/namespace flags.
+// kubeGlobalArgs is the kubectl cluster selection from the global
+// --kubeconfig and --context flags. Every kubectl call starts with it.
+func kubeGlobalArgs() []string {
+	var a []string
+	if kubeconfig != "" {
+		a = append(a, "--kubeconfig", kubeconfig)
+	}
+	if kubeContext != "" {
+		a = append(a, "--context", kubeContext)
+	}
+	return a
+}
+
+// kubectl returns an exec.Cmd configured with the global kubeconfig/context flags.
 // Output streams are wired to the parent process so users see kubectl's output directly.
 func kubectl(args ...string) *exec.Cmd {
-	full := []string{}
-	if kubeconfig != "" {
-		full = append(full, "--kubeconfig", kubeconfig)
-	}
-	full = append(full, args...)
+	full := append(kubeGlobalArgs(), args...)
 	cmd := exec.Command("kubectl", full...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

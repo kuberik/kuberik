@@ -110,13 +110,9 @@ func isKubectlReason(err error, reason string) bool {
 func isNotFound(err error) bool      { return isKubectlReason(err, "NotFound") }
 func isAlreadyExists(err error) bool { return isKubectlReason(err, "AlreadyExists") }
 
-// runKubectl is the real kubectlRunner. It honors --kubeconfig.
+// runKubectl is the real kubectlRunner. It honors --kubeconfig and --context.
 func runKubectl(stdin []byte, args ...string) ([]byte, error) {
-	full := []string{}
-	if kubeconfig != "" {
-		full = append(full, "--kubeconfig", kubeconfig)
-	}
-	full = append(full, args...)
+	full := append(kubeGlobalArgs(), args...)
 	cmd := exec.Command("kubectl", full...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

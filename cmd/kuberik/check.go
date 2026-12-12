@@ -12,8 +12,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var checkContexts string
-
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "Check that kuberik is installed and the clusters are connected",
@@ -29,7 +27,8 @@ spoke dashboard over valid HTTPS (checked from this machine), and
 Environments with the same name agree on project, image, sites, waves and
 tier names.
 
-Without --context, every kube context with kuberik installed is checked.`,
+Without --context, every kube context with kuberik installed is checked.
+--context takes a comma-separated list here.`,
 	Example: `  kuberik check
   kuberik check --context prod-eu,staging-eu`,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -38,8 +37,8 @@ Without --context, every kube context with kuberik installed is checked.`,
 		}
 		ctx := cmd.Context()
 		var contexts []string
-		if checkContexts != "" {
-			for _, c := range strings.Split(checkContexts, ",") {
+		if kubeContext != "" {
+			for _, c := range strings.Split(kubeContext, ",") {
 				if c = strings.TrimSpace(c); c != "" {
 					contexts = append(contexts, c)
 				}
@@ -151,6 +150,5 @@ func clusterCount(n int) string {
 }
 
 func init() {
-	checkCmd.Flags().StringVar(&checkContexts, "context", "", "Comma-separated kube contexts to check (default: every context with kuberik installed)")
 	rootCmd.AddCommand(checkCmd)
 }
