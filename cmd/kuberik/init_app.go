@@ -492,6 +492,7 @@ func printNextSteps(w io.Writer, o appOptions, dir string, written []string) err
 		}
 		fmt.Fprintf(&b, "  2. Apply each overlay %s, earliest tier first: kubectl apply -k %s\n", where, filepath.Join(dir, o.Envs[0].dir()))
 		fmt.Fprintf(&b, "     Each namespace needs a github-token Secret (key token) that can write deployments to %s.\n", o.Project)
+		fmt.Fprintln(&b, "     Environments need the environment-controller: install the chart with integrations.environment.enabled=true.")
 	}
 	if o.Tags == "semver" {
 		fmt.Fprintf(&b, "  3. CI pushes %s tagged with a version, e.g. 1.4.0\n", o.Image)

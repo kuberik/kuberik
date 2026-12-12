@@ -438,3 +438,26 @@ func TestRolloutRefs(t *testing.T) {
 		t.Errorf("rolloutRefs = %v, want [a b]", got)
 	}
 }
+
+// TestCheckEnvironmentsWithoutController: Environments that nothing reconciles fail.
+func TestCheckEnvironmentsWithoutController(t *testing.T) {
+	k := healthyCluster(map[string]string{"name": "dev"}, env("web", "dev", "", 1, "acme/web", true))
+	deps := k.objs["deployments -A"].(obj)["items"].([]any)
+	var kept []any
+	for _, d := range deps {
+		if d.(obj)["metadata"].(obj)["name"] != "environment-controller" {
+			kept = append(kept, d)
+		}
+	}
+	k.objs["deployments -A"] = items(kept...)
+	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true")
+	if failed != 1 {
+		t.Errorf("failed = %d, want 1", failed)
+	}
+
+	out, _ = run(t, fakeRemotes(t, 200, nil, nil, nil), healthyCluster(map[string]string{"name": "dev"}, env("web", "dev", "", 1, "acme/web", true)))
+	if strings.Contains(out, "environment-controller is not installed") {
+		t.Errorf("controller installed, still flagged:\n%s", out)
+	}
+}

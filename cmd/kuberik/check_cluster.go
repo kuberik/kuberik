@@ -220,8 +220,21 @@ func (c *cluster) checks(ctx context.Context, r remotes) []finding {
 	out = append(out, c.checkInstall()...)
 	out = append(out, c.checkSources(ctx, r)...)
 	out = append(out, c.checkRollouts()...)
+	out = append(out, c.checkEnvironmentController()...)
 	out = append(out, c.checkEnvironmentTokens(ctx, r)...)
 	return out
+}
+
+// checkEnvironmentController fails when Environments exist but nothing
+// reconciles them: the chart installs the Environment CRD either way, so
+// they apply cleanly and then gate nothing and post no GitHub deployments.
+func (c *cluster) checkEnvironmentController() []finding {
+	if len(c.envs) == 0 || c.controller("environment-controller") != nil {
+		return nil
+	}
+	return []finding{{fail, c.name(),
+		fmt.Sprintf("%d Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments", len(c.envs)),
+		"helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true"}}
 }
 
 var imageTag = regexp.MustCompile(`:v?(\d+)\.(\d+)\.(\d+)`)
