@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -30,20 +32,129 @@ func TestBootstrapFluxDefault(t *testing.T) {
 	}
 }
 
-// TestInstallArgsCore checks the default install applies the
-// rollout-controller and the release-controller.
-func TestInstallArgsCore(t *testing.T) {
-	calls := installArgs(false)
-	if len(calls) != 2 {
-		t.Fatalf("installArgs(false) = %d calls, want 2", len(calls))
+// stubHelm records helm invocations instead of running them.
+func stubHelm(t *testing.T, present bool) *[][]string {
+	t.Helper()
+	var calls [][]string
+	oldCmd, oldReq := helmCommand, requireHelm
+	helmCommand = func(args ...string) *exec.Cmd {
+		calls = append(calls, args)
+		return exec.Command("true")
 	}
-	joined := strings.Join(calls[0], " ") + "\n" + strings.Join(calls[1], " ")
-	for _, repo := range []string{"rollout-controller", "release-controller"} {
-		if !strings.Contains(joined, "kuberik/"+repo+"/releases/latest/download/install.yaml") {
-			t.Errorf("core install does not apply %s:\n%s", repo, joined)
+	requireHelm = func() error {
+		if !present {
+			return errors.New("helm not found on PATH")
+		}
+		return nil
+	}
+	t.Cleanup(func() { helmCommand, requireHelm = oldCmd, oldReq })
+	return &calls
+}
+
+func withGlobals(t *testing.T, version, kc, ctx string) {
+	t.Helper()
+	ov, ok, oc := Version, kubeconfig, kubeContext
+	Version, kubeconfig, kubeContext = version, kc, ctx
+	t.Cleanup(func() { Version, kubeconfig, kubeContext = ov, ok, oc })
+}
+
+// TestHelmInstallArgs checks install is an upgrade --install of the chart
+// from the OCI registry at the CLI's version, never a releases/latest URL.
+func TestHelmInstallArgs(t *testing.T) {
+	withGlobals(t, "0.10.0-rc.14", "/k/config", "spoke")
+	got, err := helmInstallArgs(installOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.Join(got, " ")
+	want := "--kubeconfig /k/config --kube-context spoke upgrade --install kuberik oci://ghcr.io/kuberik/charts/kuberik --version 0.10.0-rc.14 --namespace kuberik-system --create-namespace"
+	if line != want {
+		t.Errorf("args = %q\nwant   %q", line, want)
+	}
+	if strings.Contains(line, "latest") {
+		t.Errorf("args %q mention latest", line)
+	}
+}
+
+// TestHelmInstallArgsAllAndValues checks --all, --set and -f, with user
+// values after --all so they win.
+func TestHelmInstallArgsAllAndValues(t *testing.T) {
+	withGlobals(t, "v0.10.0", "", "")
+	got, err := helmInstallArgs(installOpts{all: true, sets: []string{"dashboard.enabled=true"}, values: []string{"v.yaml"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.Join(got, " ")
+	for _, w := range []string{"--version 0.10.0 ", "--set integrations.datadog.enabled=true", "--set integrations.openkruise.enabled=true", "--set integrations.environment.enabled=true", "-f v.yaml", "--set dashboard.enabled=true"} {
+		if !strings.Contains(line, w) {
+			t.Errorf("args %q missing %q", line, w)
 		}
 	}
-	if all := installArgs(true); len(all) != 1 || !strings.Contains(strings.Join(all[0], " "), "-k "+allInstallURL) {
-		t.Errorf("installArgs(true) = %v, want one -k %s", all, allInstallURL)
+	if strings.Index(line, "integrations.datadog") > strings.Index(line, "dashboard.enabled") {
+		t.Errorf("user --set must come after --all: %q", line)
+	}
+}
+
+// TestChartVersion checks the flag wins, v is trimmed, and a dev build fails.
+func TestChartVersion(t *testing.T) {
+	withGlobals(t, "dev", "", "")
+	if _, err := chartVersion(""); err == nil || !strings.Contains(err.Error(), "--version") {
+		t.Errorf("dev build without --version: err = %v, want one naming --version", err)
+	}
+	if v, err := chartVersion("v0.10.1"); err != nil || v != "0.10.1" {
+		t.Errorf("chartVersion(v0.10.1) = %q, %v", v, err)
+	}
+	Version = "0.10.0-rc.14"
+	if v, _ := chartVersion(""); v != "0.10.0-rc.14" {
+		t.Errorf("chartVersion() = %q, want the CLI version", v)
+	}
+	if v, _ := chartVersion("0.9.0"); v != "0.9.0" {
+		t.Errorf("--version must win, got %q", v)
+	}
+}
+
+// TestRunInstall checks one helm call, and clear errors for a dev build or
+// missing helm.
+func TestRunInstall(t *testing.T) {
+	withGlobals(t, "0.10.0", "", "")
+	calls := stubHelm(t, true)
+	if err := runInstall(installOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 1 || (*calls)[0][0] != "upgrade" {
+		t.Errorf("helm calls = %v, want one upgrade", *calls)
+	}
+
+	Version = "dev"
+	*calls = nil
+	if err := runInstall(installOpts{}); err == nil || len(*calls) != 0 {
+		t.Errorf("dev build: err = %v, calls = %v; want an error and no helm call", err, *calls)
+	}
+
+	Version = "0.10.0"
+	stubHelm(t, false)
+	if err := runInstall(installOpts{}); err == nil || !strings.Contains(err.Error(), "helm not found") {
+		t.Errorf("missing helm: err = %v", err)
+	}
+}
+
+// TestBootstrapChecksBeforeFlux checks a dev build fails before anything runs.
+func TestBootstrapChecksBeforeFlux(t *testing.T) {
+	withGlobals(t, "dev", "", "")
+	calls := stubHelm(t, true)
+	if err := bootstrapCmd.RunE(bootstrapCmd, nil); err == nil || len(*calls) != 0 {
+		t.Errorf("err = %v, helm calls = %v; want an error and no calls", err, *calls)
+	}
+}
+
+// TestUninstallArgs checks uninstall removes the release install created.
+func TestUninstallArgs(t *testing.T) {
+	withGlobals(t, "0.10.0", "", "ctx")
+	calls := stubHelm(t, true)
+	if err := uninstallCmd.RunE(uninstallCmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join((*calls)[0], " "); got != "--kube-context ctx uninstall kuberik --namespace kuberik-system" {
+		t.Errorf("uninstall args = %q", got)
 	}
 }

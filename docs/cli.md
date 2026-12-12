@@ -1,6 +1,6 @@
 # Kuberik CLI
 
-The `kuberik` CLI is a small wrapper around `kubectl` that streamlines installing Kuberik, inspecting Kuberik resources, and operating common day-2 actions like approving gates.
+The `kuberik` CLI is a small wrapper around `kubectl` (and `helm`, for install) that streamlines installing Kuberik, inspecting Kuberik resources, and operating common day-2 actions like approving gates.
 
 ## Install
 
@@ -43,6 +43,7 @@ sudo install bin/kuberik /usr/local/bin/
 | Flag | Description |
 | --- | --- |
 | `--kubeconfig` | Path to a kubeconfig file. Defaults to `$KUBECONFIG` or `~/.kube/config`. |
+| `--context` | Kubeconfig context to use. Defaults to the current context. |
 | `-n, --namespace` | Kubernetes namespace. Defaults to `default`. |
 | `-v, --version` | Print version and exit. |
 
@@ -50,7 +51,7 @@ sudo install bin/kuberik /usr/local/bin/
 
 ### `kuberik bootstrap`
 
-One-shot first-time install: Flux (source, kustomize, helm and notification controllers) followed by Kuberik's rollout-controller and release-controller. Flux's image automation controllers are left out: Kuberik reads releases from a ReleaseSource.
+One-shot first-time install: Flux (source, kustomize, helm and notification controllers) followed by the Kuberik Helm chart. Flux's image automation controllers are left out: Kuberik reads releases from a ReleaseSource.
 
 ```bash
 kuberik bootstrap            # Flux + Kuberik core
@@ -58,21 +59,38 @@ kuberik bootstrap --all      # + all integration controllers
 kuberik bootstrap --flux=false   # Kuberik only (Flux already installed)
 ```
 
+The Kuberik part is `kuberik install` and takes the same `--version`, `--set` and `-f` flags. Both a dev build without `--version` and a missing `helm` fail before anything is installed.
+
 ### `kuberik install`
 
-Install Kuberik on the cluster the current kubeconfig points at.
+Install Kuberik on the cluster the current kubeconfig points at. It runs `helm upgrade --install` of the Kuberik chart (`oci://ghcr.io/kuberik/charts/kuberik`) into the `kuberik-system` namespace, at the chart version that matches the CLI: `kuberik` 0.10.0 installs chart 0.10.0. Run it again to upgrade. It needs `helm` 3.8 or newer on the `PATH`, and honours the global `--kubeconfig` and `--context` flags.
 
 ```bash
 # Core controllers only (rollout-controller, release-controller)
 kuberik install
 
-# Core + all integration controllers
+# Core + all integration controllers (Datadog, OpenKruise, environment)
 kuberik install --all
+
+# Any other chart value
+kuberik install --set dashboard.enabled=true -f my-values.yaml
+
+# A specific chart version (required for a dev build of the CLI)
+kuberik install --version 0.10.0-rc.14
 ```
+
+| Flag | Description |
+| --- | --- |
+| `--version` | Chart version to install. Defaults to the version of this CLI; a dev build has none and must pass it. |
+| `--all` | Turn on the Datadog, OpenKruise and environment integrations. |
+| `--set key=value` | Chart value override, repeatable. Wins over `--all`. |
+| `-f, --values file` | Chart values file, repeatable. |
+
+See [Install with Helm](https://kuberik.com/docs/installation/helm/) for the chart's values.
 
 ### `kuberik uninstall`
 
-Remove the bundled Kuberik components from the cluster.
+Remove the Helm release `kuberik install` created (`helm uninstall kuberik -n kuberik-system`). The chart keeps its CRDs by default (`crds.keep`), so Rollouts and the other Kuberik resources stay in the cluster.
 
 ```bash
 kuberik uninstall
