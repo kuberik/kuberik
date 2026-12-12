@@ -131,9 +131,11 @@ spec:
       targetPort: 4180
 {{- if $auth.gateway.name }}
 ---
-# /oauth2/* serves on every gateway hostname (no hostnames filter) so the 302
-# redirect from extAuth lands on the right subdomain regardless of which app
-# triggered it.
+# /oauth2/* on the sign-in host, where the provider sends the browser back
+# (/oauth2/callback). The route names that host: Gateway API ranks a route with
+# an exact hostname above one without, so without it the dashboard's HTTPRoute
+# would take /oauth2/callback and send it through extAuth, which drops the
+# CSRF cookie and fails the sign-in.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -148,6 +150,13 @@ spec:
       {{- with $auth.gateway.namespace }}
       namespace: {{ . | quote }}
       {{- end }}
+  hostnames:
+    - {{ $auth.canonicalHost | quote }}
+    {{- with .Values.dashboard.gateway.hostname }}
+    {{- if ne . $auth.canonicalHost }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- end }}
   rules:
     - matches:
         - path:
