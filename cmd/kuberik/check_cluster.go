@@ -100,6 +100,17 @@ func (c *cluster) name() string {
 	return c.context
 }
 
+// kubectl formats a fix command that targets this cluster, so it does the
+// right thing whatever the current context is. The flag is explicit even when
+// the context is the current one.
+func (c *cluster) kubectl(format string, a ...any) string {
+	cmd := "kubectl"
+	if c.context != "" {
+		cmd += " --context " + c.context
+	}
+	return cmd + " " + fmt.Sprintf(format, a...)
+}
+
 func (c *cluster) hasDashboard() bool { return c.dashboard() != nil }
 
 func (c *cluster) dashboard() *deployment {
@@ -238,7 +249,7 @@ func (c *cluster) checkEnvironmentController() []finding {
 	}
 	return []finding{{fail, c.name(),
 		fmt.Sprintf("%d Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments", len(c.envs)),
-		c.release.upgradeCommand("integrations.environment.enabled=true")}}
+		c.release.upgradeCommand(c.context, "integrations.environment.enabled=true")}}
 }
 
 var imageTag = regexp.MustCompile(`:v?(\d+)\.(\d+)\.(\d+)`)
@@ -308,7 +319,7 @@ func (c *cluster) checkInstall() []finding {
 		case d == nil:
 			out = append(out, finding{fail, scope, n + " is not installed", "install or upgrade the kuberik chart"})
 		case !d.ready():
-			out = append(out, finding{fail, scope, n + " is not ready", fmt.Sprintf("kubectl -n %s describe deployment %s", d.Metadata.Namespace, d.Metadata.Name)})
+			out = append(out, finding{fail, scope, n + " is not ready", c.kubectl("-n %s describe deployment %s", d.Metadata.Namespace, d.Metadata.Name)})
 		default:
 			running = append(running, n)
 		}
@@ -321,7 +332,7 @@ func (c *cluster) checkInstall() []finding {
 		switch {
 		case d == nil:
 		case !d.ready():
-			out = append(out, finding{fail, scope, n + " is not ready", fmt.Sprintf("kubectl -n %s describe deployment %s", d.Metadata.Namespace, d.Metadata.Name)})
+			out = append(out, finding{fail, scope, n + " is not ready", c.kubectl("-n %s describe deployment %s", d.Metadata.Namespace, d.Metadata.Name)})
 		default:
 			running = append(running, n)
 		}
@@ -450,7 +461,7 @@ func (c *cluster) whyNoRelease(ctx context.Context, r remotes, rs releaseSource,
 		}
 		return finding{fail, scope,
 			fmt.Sprintf("%s found no release: %d of %d tags match %q but none fit the policy", what, matched, len(tags), filter.Pattern),
-			fmt.Sprintf("check spec policy and filterTags.extract (kubectl -n %s describe releasesource %s)", rs.Metadata.Namespace, rs.Metadata.Name)}
+			"check spec policy and filterTags.extract (" + c.kubectl("-n %s describe releasesource %s", rs.Metadata.Namespace, rs.Metadata.Name) + ")"}
 	}
 	return finding{fail, scope,
 		fmt.Sprintf("%s found no release: %d tags but none fit the policy (latest: %s)", what, len(tags), strings.Join(sample, ", ")),
@@ -549,7 +560,7 @@ func (c *cluster) checkEnvironmentTokens(ctx context.Context, r remotes) []findi
 		if err := c.k.get(ctx, &s, "secret", u.secret, "-n", u.ns); err != nil {
 			if errors.Is(err, errNotFound) {
 				out = append(out, finding{fail, scope, what + " does not exist",
-					fmt.Sprintf("kubectl -n %s create secret generic %s --from-literal=token=<GitHub token>", u.ns, u.secret)})
+					c.kubectl("-n %s create secret generic %s --from-literal=token=<GitHub token>", u.ns, u.secret)})
 			} else {
 				out = append(out, finding{fail, scope, fmt.Sprintf("%s cannot be read (%v)", what, err), "check your access to Secrets in that namespace"})
 			}
