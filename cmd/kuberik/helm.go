@@ -32,6 +32,9 @@ type installOpts struct {
 	version string
 	sets    []string
 	values  []string
+	// reuseFlag is the Helm flag that keeps the values of an existing
+	// release (see helmReuseFlag). runInstall fills it in; empty adds none.
+	reuseFlag string
 }
 
 // addInstallFlags registers the shared install flags on cmd.
@@ -80,6 +83,13 @@ func helmInstallArgs(o installOpts) ([]string, error) {
 		"--version", v,
 		"--namespace", releaseNamespace, "--create-namespace",
 	)
+	// Without a reuse flag Helm resets every value to the chart defaults on
+	// upgrade, so a second `kuberik install --all` would drop what an earlier
+	// `--set dashboard.enabled=true` turned on. On a fresh install the flag
+	// has no effect.
+	if o.reuseFlag != "" {
+		args = append(args, o.reuseFlag)
+	}
 	if o.all {
 		for _, s := range allIntegrationValues {
 			args = append(args, "--set", s)
@@ -114,13 +124,42 @@ var requireHelm = func() error {
 	return nil
 }
 
+// helmVersionOutput is `helm version --short`. It is a variable so tests can
+// stub it.
+var helmVersionOutput = func() (string, error) {
+	out, err := exec.Command("helm", "version", "--short").Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// helmReuseFlag picks how an upgrade keeps the release's earlier values:
+// --reset-then-reuse-values (Helm 3.14+: the new chart's defaults, then the
+// earlier user values, then the new flags), else --reuse-values (older Helm:
+// the earlier values as they were stored, so new chart defaults are not
+// picked up). An unreadable version gets the older, universally supported flag.
+func helmReuseFlag(versionOut string) string {
+	v := strings.TrimPrefix(strings.TrimSpace(versionOut), "v")
+	if i := strings.IndexAny(v, "+-"); i >= 0 {
+		v = v[:i]
+	}
+	var major, minor int
+	if n, _ := fmt.Sscanf(v, "%d.%d", &major, &minor); n == 2 && (major > 3 || (major == 3 && minor >= 14)) {
+		return "--reset-then-reuse-values"
+	}
+	return "--reuse-values"
+}
+
 // runInstall installs or upgrades the kuberik chart.
 func runInstall(o installOpts) error {
-	args, err := helmInstallArgs(o)
-	if err != nil {
+	if _, err := helmInstallArgs(o); err != nil {
 		return err
 	}
 	if err := requireHelm(); err != nil {
+		return err
+	}
+	out, _ := helmVersionOutput()
+	o.reuseFlag = helmReuseFlag(out)
+	args, err := helmInstallArgs(o)
+	if err != nil {
 		return err
 	}
 	return helmCommand(args...).Run()

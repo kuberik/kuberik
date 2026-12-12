@@ -471,7 +471,7 @@ func TestCheckEnvironmentControllerFixPinsChartVersion(t *testing.T) {
 		"data":     obj{"release": rel},
 	})
 	out, _ := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
-	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --version 0.10.0-rc.13 --set integrations.environment.enabled=true")
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --version 0.10.0-rc.13 --set integrations.environment.enabled=true")
 }
 
 // TestCheckEnvironmentsWithoutController: Environments that nothing reconciles fail.
@@ -486,7 +486,7 @@ func TestCheckEnvironmentsWithoutController(t *testing.T) {
 	}
 	k.objs["deployments -A"] = items(kept...)
 	out, failed := run(t, fakeRemotes(t, 200, nil, nil, nil), k)
-	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik kuberik/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true")
+	assertLines(t, out, "✗ dev: 1 Environments, but environment-controller is not installed, so they gate nothing and post no GitHub deployments. Fix: helm upgrade kuberik oci://ghcr.io/kuberik/charts/kuberik -n kuberik-system --reuse-values --set integrations.environment.enabled=true")
 	if failed != 1 {
 		t.Errorf("failed = %d, want 1", failed)
 	}
