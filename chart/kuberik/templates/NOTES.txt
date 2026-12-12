@@ -1,4 +1,4 @@
-Kuberik {{ .Chart.AppVersion }} installed in namespace {{ .Values.namespace }}.
+Kuberik {{ .Chart.Version }} installed in namespace {{ .Values.namespace }}.
 
 {{- if .Values.releaseController.enabled }}
 
@@ -58,9 +58,13 @@ Integration controllers installed: {{ join ", " $templated }}.
 
 {{- if .Values.dashboard.enabled }}
 
-rollout-dashboard installed. Expose it (locally) with:
+rollout-dashboard installed.
+{{- if .Values.dashboard.gateway.enabled }} It is exposed through the Gateway at host {{ .Values.dashboard.gateway.hostname }}.
+{{- else if .Values.dashboard.ingress.enabled }} It is exposed through the Ingress at host {{ .Values.dashboard.ingress.host }}.
+{{- else }} Expose it (locally) with:
 
     kubectl port-forward -n {{ .Values.namespace }} svc/rollout-dashboard 8080
+{{- end }}
 {{- if not .Values.auth.oidc.issuerUrl }}
 {{- if .Values.dashboard.allowAnonymous }}
 
