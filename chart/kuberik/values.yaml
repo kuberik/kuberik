@@ -187,6 +187,11 @@ dashboard:
   # dashboard reads no other Secret. With sign-in, a Secret not named here
   # is read as the signed-in user. Example: [ghcr-pull]
   registrySecretNames: []
+  # Name of a ConfigMap in the chart's namespace with a `ca.crt` key. The
+  # dashboard trusts it on top of the system CAs: set it when the OIDC issuer
+  # (auth.oidc.issuerUrl) or a spoke dashboard has a certificate from a
+  # private CA. auth.oidc.providerCaConfigMap covers only oauth2-proxy.
+  caConfigMap: ""
   # GitHub App user-authorization for commit changelists. Name of an
   # existing Secret with `clientId` and `clientSecret` keys; it is mapped to
   # GITHUB_APP_CLIENT_ID / GITHUB_APP_CLIENT_SECRET. The refs are optional,
@@ -317,7 +322,9 @@ auth:
     # Restrict accepted email domains. Use ["*"] for any.
     emailDomains: ["*"]
     # Trust the OIDC provider's CA (when self-signed). Provide the name of
-    # a ConfigMap in .Values.auth.namespace with a `ca.crt` key.
+    # a ConfigMap in .Values.auth.namespace with a `ca.crt` key. This covers
+    # oauth2-proxy; the dashboard also fetches the issuer's keys, so set
+    # dashboard.caConfigMap too.
     providerCaConfigMap: ""
   # Canonical host that owns the OAuth2 callback URI - the only one the
   # OIDC provider needs registered as a redirect URI. All gated subdomains

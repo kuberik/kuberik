@@ -71,6 +71,7 @@ helm install kuberik ./chart/kuberik \
 | `dashboard.allowAnonymous` | `false` | Without sign-in the dashboard is read-only; `true` lets anyone who reaches it act as its service account (adds the narrow ClusterRole `rollout-dashboard-anonymous-write`). Ignored with sign-in |
 | `dashboard.extraReadRules` | `[]` | Extra rules for `rollout-dashboard-view`, for inventory kinds outside the built-in list |
 | `dashboard.registrySecretNames` | `[]` | Registry pull Secret names the dashboard may `get` in any namespace, to list private tags |
+| `dashboard.caConfigMap` | `""` | ConfigMap in the chart namespace with a `ca.crt` key the dashboard trusts on top of the system CAs, for an OIDC issuer or spoke dashboard with a private CA |
 | `dashboard.ingress.enabled` | `false` | Expose the dashboard via a `networking.k8s.io` Ingress |
 | `dashboard.ingress.host` | `""` | Required when ingress is enabled |
 | `dashboard.gateway.enabled` | `false` | Expose the dashboard via a Gateway API HTTPRoute (alternative to `ingress`) |
