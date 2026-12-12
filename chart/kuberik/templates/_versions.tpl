@@ -17,7 +17,7 @@ per-install override.
 */}}
 {{- define "kuberik.version.releaseController" -}}v0.2.0-rc.3{{- end -}}
 {{- define "kuberik.version.dashboard" -}}v0.10.0-rc.12{{- end -}}
-{{- define "kuberik.version.environmentController" -}}v0.2.0-rc.2{{- end -}}
+{{- define "kuberik.version.environmentController" -}}v0.2.0-rc.3{{- end -}}
 {{- define "kuberik.version.datadogController" -}}v0.2.0-rc.4{{- end -}}
 {{- define "kuberik.version.prometheusController" -}}v0.1.0-rc.0{{- end -}}
 {{- define "kuberik.version.openkruiseController" -}}v0.5.0-rc.1{{- end -}}

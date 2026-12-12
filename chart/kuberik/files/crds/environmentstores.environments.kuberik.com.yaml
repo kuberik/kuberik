@@ -1,0 +1,124 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: environmentstores.environments.kuberik.com
+spec:
+  group: environments.kuberik.com
+  names:
+    kind: EnvironmentStore
+    listKind: EnvironmentStoreList
+    plural: environmentstores
+    singular: environmentstore
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.s3.bucket
+      name: Bucket
+      type: string
+    - jsonPath: .spec.s3.region
+      name: Region
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          EnvironmentStore holds the deployments of the Environments in its namespace
+          that refer to it with spec.backend.storeRef (backend type s3).
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines where and with which credentials deployments
+              are stored
+            properties:
+              s3:
+                description: S3 stores deployments in an S3 (or S3-compatible) bucket.
+                properties:
+                  bucket:
+                    description: |-
+                      Bucket holds the deployments. Every Environment of a deployment name, in
+                      every cluster, must use the same bucket, endpoint and prefix.
+                    minLength: 3
+                    type: string
+                  endpoint:
+                    description: |-
+                      Endpoint of an S3-compatible service, e.g. "https://minio.example.com".
+                      Uses path-style addressing. Empty means AWS S3.
+                    type: string
+                  eventsQueueURL:
+                    description: |-
+                      EventsQueueURL is an SQS queue receiving the bucket's object events (S3
+                      notifications, through SNS, or EventBridge). When set, a change by any
+                      cluster reconciles the Environments of that deployment name at once;
+                      otherwise they poll at requeueInterval. Each cluster needs its own queue
+                      (the controller consumes it), and the credentials above must be allowed
+                      to receive and delete its messages.
+                    type: string
+                  prefix:
+                    description: Prefix is prepended to every object key. Defaults
+                      to "environments".
+                    type: string
+                  region:
+                    description: Region of the bucket.
+                    minLength: 1
+                    type: string
+                  secretRef:
+                    description: |-
+                      SecretRef names a Secret in the store's namespace with static keys:
+                      "accessKeyID", "secretAccessKey" and optionally "sessionToken" (e.g. for
+                      MinIO or R2). Use serviceAccountName on AWS.
+                    properties:
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  serviceAccountName:
+                    description: |-
+                      ServiceAccountName selects workload identity: the controller requests a
+                      token for this ServiceAccount in the store's namespace (audience
+                      sts.amazonaws.com) and assumes the IAM role named by its
+                      eks.amazonaws.com/role-arn annotation. The ServiceAccount runs no pods.
+                    type: string
+                required:
+                - bucket
+                - region
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of secretRef or serviceAccountName is required
+                  rule: has(self.secretRef) != has(self.serviceAccountName)
+            required:
+            - s3
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}
