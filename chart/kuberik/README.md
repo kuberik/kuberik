@@ -96,6 +96,14 @@ helm install kuberik ./chart/kuberik \
 
 See [values.yaml](values.yaml) for the full schema.
 
+## Read access through view
+
+The chart adds read access to Kuberik's kinds to the built-in `view` ClusterRole (`aggregateToView`, on by default), and so to `edit` and `admin`. A RoleBinding to `view` lets a user see that namespace's Rollouts, gates, health checks and Environments in the dashboard and with kubectl. Acting on them (pin, deploy, bypass gates, approve) is not added to `edit`; grant it with a role of your own.
+
+```bash
+kubectl -n shop create rolebinding shop-viewers --clusterrole=view --group=shop-readers
+```
+
 ## Manual approvals
 
 The chart ships the `ApprovalPolicy`, `ClusterApprovalPolicy` and `RolloutApproval` CRDs and the controller RBAC for them. It also creates the ClusterRole `kuberik-rollout-approver` (`get/list/watch/create/delete` on `rolloutapprovals`). The role is not aggregated into `edit` or `admin`; bind it per namespace, for example:

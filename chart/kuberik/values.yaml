@@ -39,6 +39,12 @@ crds:
 admissionPolicies:
   enabled: true
 
+# Add read access to Kuberik's kinds to the built-in view ClusterRole (and so
+# edit and admin). A user with view on a namespace sees its Rollouts in the
+# dashboard. Nothing is added to edit: grant pin, deploy, bypass and approve
+# through your own roles. Set false to grant reads only through your own roles.
+aggregateToView: true
+
 # Controllers. Their manifests are generated from each controller's config/
 # at the pinned release (templates/generated/, hack/sync-controllers.sh), so
 # the chart installs exactly what `kubectl apply -f install.yaml` does. Every
