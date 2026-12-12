@@ -22,4 +22,4 @@ resources:
   # Integrations (optional - comment out what you don't need)
   - https://github.com/kuberik/openkruise-controller/releases/download/v0.5.0-rc.1/install.yaml
   - https://github.com/kuberik/datadog-controller/releases/download/v0.2.0-rc.4/install.yaml
-  - https://github.com/kuberik/environment-controller/releases/download/v0.2.0-rc.2/install.yaml
+  - https://github.com/kuberik/environment-controller/releases/download/v0.2.0-rc.3/install.yaml

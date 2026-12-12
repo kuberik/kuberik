@@ -42,22 +42,47 @@ spec:
                 description: Backend contains backend-specific configuration
                 properties:
                   project:
-                    description: Project is the project identifier (backend-specific
-                      format, e.g., "owner/repo" for GitHub)
+                    description: |-
+                      Project is the project identifier, "<owner>/<repo>". For github it is the
+                      repository. For s3 it is the key prefix "<owner>/<repo>/" inside the
+                      bucket; IAM policies scope access by it.
                     type: string
                   secret:
-                    description: Secret is the name of the Kubernetes Secret containing
-                      the backend authentication token
+                    description: |-
+                      Secret is the name of the Kubernetes Secret containing the backend
+                      authentication token (github only; defaults to "github-token").
                     type: string
+                  storeRef:
+                    description: |-
+                      StoreRef names the EnvironmentStore, in the Environment's namespace,
+                      that holds the deployments and their credentials (s3 only).
+                    properties:
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
                   type:
-                    description: Type specifies the backend to use (e.g., "github")
+                    description: |-
+                      Type specifies the backend to use: "github" (GitHub Deployments API) or
+                      "s3" (an S3 bucket shared by all clusters, see storeRef).
                     enum:
                     - github
+                    - s3
                     type: string
                 required:
                 - project
                 - type
                 type: object
+                x-kubernetes-validations:
+                - message: the s3 backend requires storeRef
+                  rule: self.type != 's3' || has(self.storeRef)
               environment:
                 description: |-
                   Environment is the tier this Environment belongs to. Tiers have a fixed
