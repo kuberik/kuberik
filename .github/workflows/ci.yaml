@@ -192,7 +192,7 @@ jobs:
           for ns in production staging; do
             kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
           done
-          kubectl apply -f examples/basic-rollout/releasesource.yaml
+          kubectl apply -f examples/basic-rollout/ocireleasesource.yaml
           kubectl apply -f examples/basic-rollout/rollout.yaml
           kubectl apply -f examples/with-gate/gate.yaml
           kubectl apply -f examples/with-schedule/schedule.yaml

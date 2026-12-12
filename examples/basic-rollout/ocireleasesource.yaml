@@ -1,0 +1,13 @@
+# An OCIReleaseSource: the release-controller lists tags of one OCI image and
+# orders them by semver. The Rollout in rollout.yaml references it.
+---
+apiVersion: kuberik.com/v1alpha1
+kind: OCIReleaseSource
+metadata:
+  name: my-app
+  namespace: default
+spec:
+  image: ghcr.io/myorg/my-app
+  policy:
+    semver:
+      range: '>=1.0.0'

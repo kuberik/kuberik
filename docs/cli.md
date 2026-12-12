@@ -51,7 +51,7 @@ sudo install bin/kuberik /usr/local/bin/
 
 ### `kuberik bootstrap`
 
-One-shot first-time install: Flux (source, kustomize, helm and notification controllers) followed by the Kuberik Helm chart. Flux's image automation controllers are left out: Kuberik reads releases from a ReleaseSource.
+One-shot first-time install: Flux (source, kustomize, helm and notification controllers) followed by the Kuberik Helm chart. Flux's image automation controllers are left out: Kuberik reads releases from an OCIReleaseSource.
 
 ```bash
 kuberik bootstrap            # Flux + Kuberik core
@@ -163,17 +163,18 @@ kuberik logs -f         # follow
 Scaffold a starter YAML manifest for a Kuberik resource. Writes to stdout so you can pipe it to a file or to `kubectl apply`.
 
 ```bash
-kuberik init rollout --name webapp > rollout.yaml
+kuberik init source --name webapp --image ghcr.io/myorg/webapp > source.yaml
+kuberik init rollout --name webapp > rollout.yaml   # releaseSourceRef -> OCIReleaseSource webapp
 kuberik init gate --name webapp-approval --rollout webapp -n production > gate.yaml
 kuberik init schedule --name business-hours > schedule.yaml
 kuberik init healthcheck --name webapp-error-rate -n production > hc.yaml
 ```
 
-Available kinds: `rollout`, `gate`, `schedule`, `healthcheck`.
+Available kinds: `source` (an OCIReleaseSource), `rollout`, `gate`, `schedule`, `healthcheck`. `rollout` takes `--source` for the OCIReleaseSource name (default: `--name`).
 
 ### `kuberik init app`
 
-Write every file that deploys one app, ready to commit: a Namespace, a ReleaseSource, a Rollout with a HealthCheck, and a GitRepository with the Flux object the Rollout drives. Nothing is applied to a cluster.
+Write every file that deploys one app, ready to commit: a Namespace, an OCIReleaseSource, a Rollout with a HealthCheck, and a GitRepository with the Flux object the Rollout drives. Nothing is applied to a cluster.
 
 ```bash
 kuberik init app hello-world --image ghcr.io/acme/hello-world

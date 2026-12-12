@@ -58,7 +58,7 @@ kuberik suspend ROLLOUT
 kuberik resume ROLLOUT
 kuberik logs [-f] [--tail N]
 kuberik events [-A] [-w]
-kuberik init rollout|gate|schedule --name X
+kuberik init source|rollout|gate|schedule --name X
 kuberik completion {bash,zsh,fish,powershell}
 ```
 
