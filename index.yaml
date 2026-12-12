@@ -3,10 +3,10 @@ entries:
   kuberik:
   - apiVersion: v2
     appVersion: 0.12.0-rc.1
-    created: "2026-12-12T21:53:55.682765839Z"
+    created: "2026-12-12T21:54:23.793697675Z"
     description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
       the optional release-controller and optional integration controllers.
-    digest: c84eec428737d731458eb43bb534a4fb3558b41ab2ed2e57f4a0f01efb24655c
+    digest: 950ceb48736d2e6b8572c81849b93417101210190299387c419ae949e3b4fc32
     home: https://kuberik.com
     icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
     keywords:
@@ -28,8 +28,8 @@ entries:
     - https://github.com/kuberik/environment-controller
     type: application
     urls:
-    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.15/kuberik-0.10.0-rc.15.tgz
-    version: 0.10.0-rc.15
+    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.16/kuberik-0.10.0-rc.16.tgz
+    version: 0.10.0-rc.16
   - apiVersion: v2
     appVersion: 0.12.0-rc.1
     created: "2026-12-12T20:30:34.93902106Z"
@@ -65,6 +65,35 @@ entries:
     description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
       the optional release-controller and optional integration controllers.
     digest: d8aa61da6faf00a7e0e1d98bf4699f46642d3b72cfe5af0ab5c23b25b1b18ca6
+    home: https://kuberik.com
+    icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
+    keywords:
+    - kubernetes
+    - gitops
+    - progressive-delivery
+    - continuous-delivery
+    - rollout
+    maintainers:
+    - name: kuberik-maintainers
+      url: https://github.com/kuberik/kuberik/blob/main/MAINTAINERS
+    name: kuberik
+    sources:
+    - https://github.com/kuberik/kuberik
+    - https://github.com/kuberik/rollout-controller
+    - https://github.com/kuberik/release-controller
+    - https://github.com/kuberik/datadog-controller
+    - https://github.com/kuberik/openkruise-controller
+    - https://github.com/kuberik/environment-controller
+    type: application
+    urls:
+    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.15/kuberik-0.10.0-rc.15.tgz
+    version: 0.10.0-rc.15
+  - apiVersion: v2
+    appVersion: 0.12.0-rc.1
+    created: "2026-12-12T21:53:55.682765839Z"
+    description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
+      the optional release-controller and optional integration controllers.
+    digest: c84eec428737d731458eb43bb534a4fb3558b41ab2ed2e57f4a0f01efb24655c
     home: https://kuberik.com
     icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
     keywords:
@@ -235,68 +264,39 @@ entries:
     version: 0.10.0-rc.13
   - apiVersion: v2
     appVersion: 0.12.0-rc.1
-    created: "2026-12-10T13:43:09.882213093Z"
-    description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
-      the optional release-controller and optional integration controllers.
-    digest: 938c1771b280811b36ee0d97a7310d62ad303f6e9b4e310556cfc0a907441093
-    home: https://kuberik.com
-    icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
-    keywords:
-    - kubernetes
-    - gitops
-    - progressive-delivery
-    - continuous-delivery
-    - rollout
-    maintainers:
-    - name: kuberik-maintainers
-      url: https://github.com/kuberik/kuberik/blob/main/MAINTAINERS
-    name: kuberik
-    sources:
-    - https://github.com/kuberik/kuberik
-    - https://github.com/kuberik/rollout-controller
-    - https://github.com/kuberik/release-controller
-    - https://github.com/kuberik/datadog-controller
-    - https://github.com/kuberik/openkruise-controller
-    - https://github.com/kuberik/environment-controller
-    type: application
-    urls:
-    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.12/kuberik-0.10.0-rc.12.tgz
-    version: 0.10.0-rc.12
-  - apiVersion: v2
-    appVersion: 0.12.0-rc.1
-    created: "2026-12-11T15:46:28.40256822Z"
-    description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
-      the optional release-controller and optional integration controllers.
-    digest: 597452b39d8ad4b640ec03d7d5423328c73a2986a610798a6233098830c8e67d
-    home: https://kuberik.com
-    icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
-    keywords:
-    - kubernetes
-    - gitops
-    - progressive-delivery
-    - continuous-delivery
-    - rollout
-    maintainers:
-    - name: kuberik-maintainers
-      url: https://github.com/kuberik/kuberik/blob/main/MAINTAINERS
-    name: kuberik
-    sources:
-    - https://github.com/kuberik/kuberik
-    - https://github.com/kuberik/rollout-controller
-    - https://github.com/kuberik/release-controller
-    - https://github.com/kuberik/datadog-controller
-    - https://github.com/kuberik/openkruise-controller
-    - https://github.com/kuberik/environment-controller
-    type: application
-    urls:
-    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.12/kuberik-0.10.0-rc.12.tgz
-    version: 0.10.0-rc.12
-  - apiVersion: v2
-    appVersion: 0.12.0-rc.1
     created: "2026-12-11T15:47:06.583818621Z"
     description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
       the optional release-controller and optional integration controllers.
     digest: 281876785f963eda0d766a28e2f67eca82c09dadf9e34fa140e94853ddf66222
+    home: https://kuberik.com
+    icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
+    keywords:
+    - kubernetes
+    - gitops
+    - progressive-delivery
+    - continuous-delivery
+    - rollout
+    maintainers:
+    - name: kuberik-maintainers
+      url: https://github.com/kuberik/kuberik/blob/main/MAINTAINERS
+    name: kuberik
+    sources:
+    - https://github.com/kuberik/kuberik
+    - https://github.com/kuberik/rollout-controller
+    - https://github.com/kuberik/release-controller
+    - https://github.com/kuberik/datadog-controller
+    - https://github.com/kuberik/openkruise-controller
+    - https://github.com/kuberik/environment-controller
+    type: application
+    urls:
+    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.12/kuberik-0.10.0-rc.12.tgz
+    version: 0.10.0-rc.12
+  - apiVersion: v2
+    appVersion: 0.12.0-rc.1
+    created: "2026-12-11T15:47:58.086615359Z"
+    description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
+      the optional release-controller and optional integration controllers.
+    digest: 61014b8dfddd65dc8190ea8034e6a1db0de74fe2f5506390349f0570e7c8fdeb
     home: https://kuberik.com
     icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
     keywords:
@@ -467,10 +467,39 @@ entries:
     version: 0.10.0-rc.12
   - apiVersion: v2
     appVersion: 0.12.0-rc.1
-    created: "2026-12-11T15:47:58.086615359Z"
+    created: "2026-12-11T15:46:28.40256822Z"
     description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
       the optional release-controller and optional integration controllers.
-    digest: 61014b8dfddd65dc8190ea8034e6a1db0de74fe2f5506390349f0570e7c8fdeb
+    digest: 597452b39d8ad4b640ec03d7d5423328c73a2986a610798a6233098830c8e67d
+    home: https://kuberik.com
+    icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
+    keywords:
+    - kubernetes
+    - gitops
+    - progressive-delivery
+    - continuous-delivery
+    - rollout
+    maintainers:
+    - name: kuberik-maintainers
+      url: https://github.com/kuberik/kuberik/blob/main/MAINTAINERS
+    name: kuberik
+    sources:
+    - https://github.com/kuberik/kuberik
+    - https://github.com/kuberik/rollout-controller
+    - https://github.com/kuberik/release-controller
+    - https://github.com/kuberik/datadog-controller
+    - https://github.com/kuberik/openkruise-controller
+    - https://github.com/kuberik/environment-controller
+    type: application
+    urls:
+    - https://github.com/kuberik/kuberik/releases/download/kuberik-0.10.0-rc.12/kuberik-0.10.0-rc.12.tgz
+    version: 0.10.0-rc.12
+  - apiVersion: v2
+    appVersion: 0.12.0-rc.1
+    created: "2026-12-10T13:43:09.882213093Z"
+    description: Kubernetes-native progressive delivery. Installs the Kuberik rollout-controller,
+      the optional release-controller and optional integration controllers.
+    digest: 938c1771b280811b36ee0d97a7310d62ad303f6e9b4e310556cfc0a907441093
     home: https://kuberik.com
     icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
     keywords:
@@ -1264,4 +1293,4 @@ entries:
     urls:
     - https://github.com/kuberik/kuberik/releases/download/kuberik-0.2.0/kuberik-0.2.0.tgz
     version: 0.2.0
-generated: "2026-12-12T21:53:55.683229611Z"
+generated: "2026-12-12T21:54:23.794470349Z"
