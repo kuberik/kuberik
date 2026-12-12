@@ -166,7 +166,7 @@ kuberik init app hello-world --image ghcr.io/acme/hello-world:1.4.0 --helm ./cha
 - `--kustomize PATH` (default `./deploy`) writes a Kustomization whose `${APP_VERSION}` substitute the Rollout sets; `--helm PATH` writes a HelmRelease whose `image.tag` value it sets.
 - `--tags main` (default) expects CI tags `main-<short sha>-<commit unix time>`; `--tags semver` expects versions such as `1.4.0`, and is picked when `--image` carries a version tag.
 - `--env` takes tiers, earliest first, each optionally with a site and a wave (`production:us-east-1:2`). The shared objects go into a kustomize component and each environment gets an overlay with its Environment; `{env}` in a path is replaced by the tier. `--one-cluster` gives each environment its own namespace.
-- The Git URL is derived from a `ghcr.io/<owner>/<repo>` image; set `--git-url`, `--branch` and `--repo` otherwise. `--dir` (default `kuberik`) is where the files go; existing files are kept unless `--force`.
+- The Git URL is derived from a `ghcr.io/<owner>/<repo>` image; set `--git-url` and `--repo` otherwise. `--branch` defaults to the default branch of the Git repository in the current directory (origin's HEAD, else the checked-out branch, else `main`). `--dir` (default `kuberik`) is where the files go; existing files are kept unless `--force`.
 
 ### `kuberik tree`
 
