@@ -301,3 +301,15 @@ func TestInitAppBranch(t *testing.T) {
 		})
 	}
 }
+
+// TestInitAppNextStepsLabelsEnough: the image hint says metadata-action's
+// labels are enough, not that annotations are required.
+func TestInitAppNextStepsLabelsEnough(t *testing.T) {
+	out, err := runInitApp(t, filepath.Join(t.TempDir(), "kuberik"), "hello-world", "--image", "ghcr.io/acme/hello-world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "labels\n     docker/metadata-action sets are enough; index annotations work too.") || strings.Contains(out, "Annotate the image index") {
+		t.Errorf("next steps lack the labels hint:\n%s", out)
+	}
+}
