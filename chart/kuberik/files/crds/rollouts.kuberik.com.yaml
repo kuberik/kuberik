@@ -89,7 +89,7 @@ spec:
               availableReleasesMinCount:
                 default: 30
                 description: |-
-                  Deprecated: ignored; retention is ReleaseSource.spec.retention. Removed in the next release.
+                  Deprecated: ignored; retention is spec.retention of the release source. Removed in the next release.
                   AvailableReleasesMinCount defines the minimum number of available releases to always keep
                   When history is full, at least this many releases will be retained regardless of other criteria.
                   Defaults to 30 if not specified.
@@ -99,7 +99,7 @@ spec:
               availableReleasesRetentionDays:
                 default: 7
                 description: |-
-                  Deprecated: ignored; retention is ReleaseSource.spec.retention. Removed in the next release.
+                  Deprecated: ignored; retention is spec.retention of the release source. Removed in the next release.
                   AvailableReleasesRetentionDays defines how many days of available releases to keep based on creation timestamp
                   When history is full, releases older than this retention period may be removed.
                   Defaults to 7 days if not specified.
@@ -223,29 +223,36 @@ spec:
                 type: object
               releaseSourceRef:
                 description: |-
-                  ReleaseSourceRef names a ReleaseSource (kuberik.com, served by release-controller)
-                  in the same namespace that provides this Rollout's releases. When set (and the
+                  ReleaseSourceRef names a release source (OCIReleaseSource or
+                  HTTPReleaseSource, kuberik.com, served by release-controller) in the same
+                  namespace that provides this Rollout's releases. When set (and the
                   release-controller CRDs are installed) the Rollout reads its releases from the
                   source's ReleaseSlice catalogue. This is the only release path: a Rollout
                   without it gets no releases and reports ReleasesUpdated=False and Ready=False
                   with reason ReleaseSourceRequired.
                 properties:
-                  name:
-                    default: ""
+                  kind:
+                    default: OCIReleaseSource
                     description: |-
-                      Name of the referent.
-                      This field is effectively required, but due to backwards compatibility is
-                      allowed to be empty. Instances of this type with an empty value here are
-                      almost certainly wrong.
-                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                      Kind of the source. Defaults to OCIReleaseSource, only so that Rollouts
+                      written before this field existed keep working; the default is removed
+                      together with the deprecated ReleaseSource kind.
+                    enum:
+                    - OCIReleaseSource
+                    - HTTPReleaseSource
                     type: string
+                  name:
+                    description: Name of the source.
+                    minLength: 1
+                    type: string
+                required:
+                - name
                 type: object
-                x-kubernetes-map-type: atomic
               releasesImagePolicy:
                 description: |-
                   Deprecated: ignored; removed in the next release. Releases come from
-                  releaseSourceRef; to migrate an existing Flux ImagePolicy, create a
-                  ReleaseSource with spec.oci.imagePolicyRef. A Rollout that sets it reports
+                  releaseSourceRef; to migrate an existing Flux ImagePolicy, create an
+                  OCIReleaseSource with spec.imagePolicyRef. A Rollout that sets it reports
                   ReleasesImagePolicyIgnored=True.
                   A value type, so Go clients always send "releasesImagePolicy: {}".
                 properties:
@@ -1521,8 +1528,14 @@ spec:
                     description: Count is the number of releases in the catalogue.
                     format: int32
                     type: integer
+                  kind:
+                    description: |-
+                      Kind of the source the releases were read from: the kind actually
+                      resolved. It is ReleaseSource while a Rollout naming an OCIReleaseSource
+                      still reads the deprecated kind of the same name.
+                    type: string
                   name:
-                    description: Name of the ReleaseSource.
+                    description: Name of the source.
                     type: string
                   newest:
                     description: Newest is the tag of the newest release in the catalogue.
@@ -1533,7 +1546,7 @@ spec:
                     format: date-time
                     type: string
                   ready:
-                    description: Ready mirrors the ReleaseSource Ready condition.
+                    description: Ready mirrors the source's Ready condition.
                     type: boolean
                 required:
                 - name

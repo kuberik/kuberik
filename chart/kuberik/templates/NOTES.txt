@@ -28,10 +28,10 @@ Next steps:
      helm-controller is only needed for Rollouts that deliver through a
      HelmRelease; image-reflector-controller is no longer required.
 
-  2. Define a ReleaseSource (oci.image + policy) for each app you want
+  2. Define an OCIReleaseSource (image + policy) for each app you want
      Kuberik to track, and point the Rollout at it with
-     spec.releaseSourceRef.{{- if not .Values.releaseController.enabled }} The release-controller that reconciles
-     ReleaseSources is disabled; Rollouts get no releases until it runs.{{- end }}
+     spec.releaseSourceRef (kind and name).{{- if not .Values.releaseController.enabled }} The release-controller that reconciles
+     release sources is disabled; Rollouts get no releases until it runs.{{- end }}
 
   3. Create your first Rollout. See:
 

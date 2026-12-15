@@ -15,8 +15,8 @@ The chart-release workflow refuses to publish while one does
 put a real tag here outside a release: `image.tag` in values.yaml is the
 per-install override.
 */}}
-{{- define "kuberik.version.releaseController" -}}v0.2.0-rc.3{{- end -}}
-{{- define "kuberik.version.dashboard" -}}v0.10.0-rc.13{{- end -}}
+{{- define "kuberik.version.releaseController" -}}v0.2.0-rc.4{{- end -}}
+{{- define "kuberik.version.dashboard" -}}v0.10.0-rc.14{{- end -}}
 {{- define "kuberik.version.environmentController" -}}v0.2.0-rc.3{{- end -}}
 {{- define "kuberik.version.datadogController" -}}v0.2.0-rc.4{{- end -}}
 {{- define "kuberik.version.prometheusController" -}}v0.1.0-rc.0{{- end -}}
