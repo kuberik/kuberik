@@ -195,11 +195,10 @@ subjects:
   - kind: ServiceAccount
     name: rollout-dashboard
     namespace: {{ .Values.namespace }}
-{{- with .Values.dashboard.registrySecretNames }}
 ---
-# Registry pull Secrets of private release sources, by name in every
-# namespace, so the version picker can list private tags. get only: the
-# dashboard never lists or watches Secrets.
+# Registry pull Secrets of private release sources: the dashboard reads the
+# Secret a ReleaseSource names (oci.secretRef, or the ImageRepository's) to
+# list private tags. get only: it never lists or watches Secrets.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -211,8 +210,6 @@ rules:
       - ""
     resources:
       - secrets
-    resourceNames:
-      {{- toYaml . | nindent 6 }}
     verbs:
       - get
 ---
@@ -229,8 +226,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: rollout-dashboard
-    namespace: {{ $.Values.namespace }}
-{{- end }}
+    namespace: {{ .Values.namespace }}
 {{- if and .Values.dashboard.allowAnonymous (not .Values.auth.oidc.issuerUrl) }}
 ---
 # dashboard.allowAnonymous without sign-in: anyone who reaches the dashboard
