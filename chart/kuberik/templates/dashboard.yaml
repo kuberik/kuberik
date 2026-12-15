@@ -1,5 +1,6 @@
 {{- if .Values.dashboard.enabled }}
-{{- if or .Values.dashboard.clusterName .Values.dashboard.url .Values.dashboard.hubUrl .Values.dashboard.insecureSkipTLSVerify }}
+{{- $spokeUrls := compact (default (list) .Values.dashboard.spokeUrls) }}
+{{- if or .Values.dashboard.clusterName .Values.dashboard.url .Values.dashboard.hubUrl $spokeUrls .Values.dashboard.insecureSkipTLSVerify }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,6 +15,9 @@ data:
   {{- end }}
   {{- if .Values.dashboard.hubUrl }}
   hubUrl: {{ .Values.dashboard.hubUrl | quote }}
+  {{- end }}
+  {{- if $spokeUrls }}
+  spokes: {{ join "," $spokeUrls | quote }}
   {{- end }}
   {{- if .Values.dashboard.insecureSkipTLSVerify }}
   insecureSkipTLSVerify: "true"
@@ -158,6 +162,12 @@ spec:
                 configMapKeyRef:
                   name: kuberik-cluster-info
                   key: hubUrl
+                  optional: true
+            - name: SPOKE_URLS
+              valueFrom:
+                configMapKeyRef:
+                  name: kuberik-cluster-info
+                  key: spokes
                   optional: true
             - name: INSECURE_SKIP_TLS_VERIFY
               valueFrom:

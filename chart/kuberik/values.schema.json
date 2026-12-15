@@ -64,6 +64,7 @@
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean" },
+        "spokeUrls": { "type": "array", "items": { "type": "string" } },
         "githubApp": {
           "type": "object",
           "properties": {
