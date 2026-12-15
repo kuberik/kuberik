@@ -173,18 +173,14 @@ jobs:
         # declare metadata.namespace: default, so apply in-place.
         run: |
           set -euo pipefail
-          kubectl apply -f chart/kuberik/samples/releasesource.yaml
+          kubectl apply -f chart/kuberik/samples/ocireleasesource.yaml
           kubectl apply -f chart/kuberik/samples/rollout.yaml
           kubectl apply -f chart/kuberik/samples/gate.yaml
           kubectl apply -f chart/kuberik/samples/schedule.yaml
           kubectl apply -f chart/kuberik/samples/healthcheck.yaml
-          kubectl get releasesource,rollout,rolloutgate,rolloutschedule,healthcheck -n default
+          kubectl get ocireleasesource,rollout,rolloutgate,rolloutschedule,healthcheck -n default
 
       - name: Apply repo examples
-        # TODO: the examples use OCIReleaseSource and Rollout.releaseSourceRef.kind, which
-        # the chart's files/crds only carry once the controllers that introduce them are
-        # released and set-chart-versions has regenerated them. Until then this step
-        # fails against the old CRDs; it passes again after that chart bump.
         # Validates the user-facing examples render against the chart's CRDs.
         # The chart's crds/ dir installs every Kuberik CRD (including
         # environments.kuberik.com from the openkruise/environment

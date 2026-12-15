@@ -1,6 +1,6 @@
-# Sample Rollout: tracks one ReleaseSource with a 10-minute bake window.
+# Sample Rollout: tracks one OCIReleaseSource with a 10-minute bake window.
 # Needs the release-controller (on by default in the chart).
-# kubectl apply -f releasesource.yaml -f rollout.yaml
+# kubectl apply -f ocireleasesource.yaml -f rollout.yaml
 ---
 apiVersion: kuberik.com/v1alpha1
 kind: Rollout
@@ -9,6 +9,7 @@ metadata:
   namespace: default
 spec:
   releaseSourceRef:
+    kind: OCIReleaseSource
     name: my-app
   versionHistoryLimit: 10
   bakeTime: 10m

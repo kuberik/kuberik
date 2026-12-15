@@ -7,7 +7,7 @@ A Helm chart that installs the Kuberik rollout-controller and optionally the int
 
 The chart installs:
 
-- 13 CRDs, rendered as chart resources (`templates/crds.yaml` reads `files/crds/`) so `helm upgrade` installs new ones and updates existing ones: Kuberik core (incl. `RolloutDependency` and the manual-approval kinds `ApprovalPolicy`, `ClusterApprovalPolicy`, `RolloutApproval`) + release-controller (`ReleaseSource`, `ReleaseSlice`) + openkruise + environment. They carry `helm.sh/resource-policy: keep`.
+- 16 CRDs, rendered as chart resources (`templates/crds.yaml` reads `files/crds/`) so `helm upgrade` installs new ones and updates existing ones: Kuberik core (incl. `RolloutDependency` and the manual-approval kinds `ApprovalPolicy`, `ClusterApprovalPolicy`, `RolloutApproval`) + release-controller (`OCIReleaseSource`, `HTTPReleaseSource`, `ReleaseSlice`, plus the deprecated `ReleaseSource`) + openkruise + environment. They carry `helm.sh/resource-policy: keep`.
 - rollout-controller, and release-controller (`releaseController.enabled`, on by default; Rollouts need it for releases), with the release-controller reader bound to the rollout-controller, rollout-dashboard and environment-controller service accounts.
 - On Kubernetes 1.30+, two ValidatingAdmissionPolicies with bindings (see [Manual approvals](#manual-approvals)).
 - Optional integration controllers: datadog-controller, prometheus-controller, openkruise-controller, environment-controller (`integrations.<name>.enabled`).
@@ -58,7 +58,7 @@ helm install kuberik ./chart/kuberik \
 | `rolloutController.image.repository` | `ghcr.io/kuberik/rollout-controller` | Controller image |
 | `rolloutController.image.tag` | _appVersion_ | Image tag override |
 | `rolloutController.replicas` | `1` | Number of controller replicas |
-| `releaseController.enabled` | `true` | Install release-controller (reconciles `ReleaseSource` objects that Rollouts reference via `spec.releaseSourceRef`) |
+| `releaseController.enabled` | `true` | Install release-controller (reconciles `OCIReleaseSource` and `HTTPReleaseSource` objects that Rollouts reference via `spec.releaseSourceRef`) |
 | `releaseController.image.repository` | `ghcr.io/kuberik/release-controller` | Controller image |
 | `releaseController.image.tag` | _pinned by template_ | Image tag override |
 | `<controller>.extraArgs` / `.extraEnv` | `[]` | Appended to the manager's args / env, e.g. `rolloutController.extraArgs: [--zap-log-level=debug]` |
@@ -169,12 +169,14 @@ kubectl delete crd \
   clusterrolloutschedules.kuberik.com \
   rolloutdependencies.kuberik.com \
   releasesources.kuberik.com \
+  ocireleasesources.kuberik.com \
+  httpreleasesources.kuberik.com \
   releaseslices.kuberik.com \
   rollouttests.rollout.kuberik.com \
   environments.environments.kuberik.com
 ```
 
-This also deletes every `Rollout`, `RolloutGate`, `HealthCheck`, `RolloutTest`, `Environment`, `ReleaseSource`, and `ReleaseSlice` in the cluster.
+This also deletes every `Rollout`, `RolloutGate`, `HealthCheck`, `RolloutTest`, `Environment`, `OCIReleaseSource`, `HTTPReleaseSource`, `ReleaseSource`, and `ReleaseSlice` in the cluster.
 
 ### OIDC-gated dashboard (Gateway API)
 

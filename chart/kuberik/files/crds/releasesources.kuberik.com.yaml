@@ -31,7 +31,12 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ReleaseSource is the Schema for the releasesources API.
+        description: |-
+          ReleaseSource is the Schema for the releasesources API.
+
+          This kind is deprecated: replaced by OCIReleaseSource (the spec.oci fields lifted one
+          level). It is reconciled for one more release, with a Deprecated condition,
+          and has no http member.
         properties:
           apiVersion:
             description: |-
@@ -52,8 +57,8 @@ spec:
             type: object
           spec:
             description: |-
-              ReleaseSourceSpec is a discriminated union: exactly one source member must
-              be set. v1 has only oci.
+              ReleaseSourceSpec is the deprecated union: only oci. New sources use
+              OCIReleaseSource or HTTPReleaseSource.
             properties:
               interval:
                 default: 1m
@@ -107,6 +112,7 @@ spec:
                       order and admission are defined by it (with imagePolicyRef the
                       ImagePolicy carries it).
                     maxProperties: 1
+                    minProperties: 1
                     properties:
                       alphabetical:
                         description: AlphabeticalPolicy orders tags alphabetically.
@@ -212,7 +218,9 @@ spec:
                   controller keeps walking older tags in policy-descending order.
                 type: boolean
               conditions:
-                description: 'Conditions: Ready, SourceReachable, Syncing, RevisionFound.'
+                description: |-
+                  Conditions: Ready, SourceReachable, Syncing, RevisionFound, and Deprecated
+                  on the deprecated ReleaseSource kind.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
