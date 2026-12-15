@@ -135,12 +135,6 @@
             "type": "object"
           }
         },
-        "registrySecretNames": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "caConfigMap": {
           "type": "string"
         },

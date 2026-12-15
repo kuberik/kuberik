@@ -116,11 +116,11 @@ notes() {
   helm template kuberik "$d/kuberik" --show-only templates/test-notes.yaml "$@"
   rm -rf "$d"
 }
-# Dashboard RBAC: no controller role, no */*, no Secrets.
+# Dashboard RBAC: no controller role, no */*, Secrets only in the get-only registry role.
 dash=$(t --set dashboard.enabled=true --show-only templates/dashboard.yaml)
 check "dashboard SA not bound to the controller role" "$(! has "$dash" 'rollout-controller-manager-role'; echo $?)"
 check "dashboard RBAC grants no '*' resources outside kuberik/Flux groups" "$([ "$(echo "$dash" | count "^      - '\\*'$")" = 1 ] && echo 0 || echo 1)"
-check "dashboard RBAC never names secrets" "$(! has "$dash" '^      - secrets$'; echo $?)"
+check "dashboard RBAC names secrets only in the registry role" "$([ "$(echo "$dash" | count '^      - secrets$')" = 1 ] && echo 0 || echo 1)"
 check "dashboard RBAC has no write verbs" "$([ "$(echo "$dash" | count '^      - (create|update|patch|delete|impersonate)$')" = 0 ] && echo 0 || echo 1)"
 check "dashboard reads pods/log and nodes" "$(has "$dash" '^      - pods/log$' && has "$dash" '^      - nodes$'; echo $?)"
 check "no anonymous: no write role, no env" "$([ "$(echo "$dash" | count 'rollout-dashboard-anonymous-write|ALLOW_ANONYMOUS_WRITES')" = 0 ] && echo 0 || echo 1)"
@@ -129,13 +129,13 @@ check "no kruise patch role by default" "$(! has "$dash" 'rollout-dashboard-roll
 dash=$(t --set dashboard.enabled=true --set dashboard.allowAnonymous=true --show-only templates/dashboard.yaml)
 check "allowAnonymous: write role, binding, roleRef" "$([ "$(echo "$dash" | count '^  name: rollout-dashboard-anonymous-write$')" = 3 ] && echo 0 || echo 1)"
 check "allowAnonymous: env set" "$(has "$dash" 'name: ALLOW_ANONYMOUS_WRITES'; echo $?)"
-check "allowAnonymous: writes never touch secrets or impersonate" "$(! has "$dash" '^      - secrets$' && ! has "$dash" '^      - impersonate$'; echo $?)"
+check "allowAnonymous: writes never touch secrets or impersonate" "$([ "$(echo "$dash" | count '^      - secrets$')" = 1 ] && ! has "$dash" '^      - impersonate$'; echo $?)"
 check "allowAnonymous: rollouts patch, approvals create/delete" "$(echo "$dash" | awk '/name: rollout-dashboard-anonymous-write$/{f=1} f' | tr -d '\n' | grep -q -- '- rollouts    verbs:      - patch.*- rolloutapprovals    verbs:      - create      - delete'; echo $?)"
 dash=$(t --set dashboard.enabled=true --set dashboard.allowAnonymous=true --set auth.oidc.issuerUrl=https://idp.example.com --show-only templates/dashboard.yaml)
 check "allowAnonymous + sign-in: no write role, no env" "$([ "$(echo "$dash" | count 'rollout-dashboard-anonymous-write|ALLOW_ANONYMOUS_WRITES')" = 0 ] && echo 0 || echo 1)"
 
-dash=$(t --set dashboard.enabled=true --set 'dashboard.registrySecretNames[0]=ghcr-pull' --set 'dashboard.extraReadRules[0].apiGroups[0]=cert-manager.io' --set 'dashboard.extraReadRules[0].resources[0]=certificates' --set 'dashboard.extraReadRules[0].verbs[0]=get' --show-only templates/dashboard.yaml)
-check "registrySecretNames: get by name only" "$(echo "$dash" | awk '/name: rollout-dashboard-registry-secrets$/{f=1} f' | tr -d '\n ' | grep -q -- '-secretsresourceNames:-ghcr-pullverbs:-get---'; echo $?)"
+dash=$(t --set dashboard.enabled=true --set 'dashboard.extraReadRules[0].apiGroups[0]=cert-manager.io' --set 'dashboard.extraReadRules[0].resources[0]=certificates' --set 'dashboard.extraReadRules[0].verbs[0]=get' --show-only templates/dashboard.yaml)
+check "registry secrets: get only, any name" "$(echo "$dash" | awk '/name: rollout-dashboard-registry-secrets$/{f=1} f' | tr -d '\n ' | grep -q -- '-secretsverbs:-get---'; echo $?)"
 check "extraReadRules appended" "$(has "$dash" '^    - cert-manager.io$'; echo $?)"
 
 # NOTES: exposed without sign-in warns.

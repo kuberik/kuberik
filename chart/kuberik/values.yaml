@@ -188,11 +188,6 @@ dashboard:
   #       resources: [certificates, issuers]
   #       verbs: [get, list, watch]
   extraReadRules: []
-  # Names of registry pull Secrets (a ReleaseSource's oci.secretRef) the
-  # dashboard may read, in any namespace, to list private tags. The
-  # dashboard reads no other Secret. With sign-in, a Secret not named here
-  # is read as the signed-in user. Example: [ghcr-pull]
-  registrySecretNames: []
   # Name of a ConfigMap in the chart's namespace with a `ca.crt` key. The
   # dashboard trusts it on top of the system CAs: set it when the OIDC issuer
   # (auth.oidc.issuerUrl) or a spoke dashboard has a certificate from a
