@@ -61,6 +61,7 @@ helm install kuberik ./chart/kuberik \
 | `integrations.openkruise.enabled` | `false` | Install openkruise-controller |
 | `integrations.environment.enabled` | `false` | Install environment-controller |
 | `dashboard.enabled` | `false` | Install rollout-dashboard |
+| `dashboard.spokeUrls` | `[]` | Static spoke dashboard base URLs for hub fan-out (`kuberik-cluster-info` key `spokes` -> `SPOKE_URLS`); keep empty on spokes |
 | `dashboard.ingress.enabled` | `false` | Expose the dashboard via a `networking.k8s.io` Ingress |
 | `dashboard.ingress.host` | `""` | Required when ingress is enabled |
 | `dashboard.gateway.enabled` | `false` | Expose the dashboard via a Gateway API HTTPRoute (alternative to `ingress`) |
