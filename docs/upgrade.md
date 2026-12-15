@@ -40,31 +40,78 @@ kubectl apply --server-side -f kuberik/crds/
 
 `--server-side` is required: the `RolloutTest` CRD is larger than the 256 KiB annotation limit of client-side `kubectl apply`.
 
-## Moving Rollouts to ReleaseSources (chart 0.10.0)
+## Moving Rollouts to release sources (chart 0.10.0)
 
-Chart 0.10.0 installs the release-controller by default. A Rollout gets its releases from a `ReleaseSource` named in `spec.releaseSourceRef`; `spec.releasesImagePolicy` is ignored, and a Rollout without `releaseSourceRef` reports the condition `ReleaseSourceRequired` and receives no releases. This applies once the chart runs a rollout-controller release that has `releaseSourceRef`.
+Chart 0.10.0 installs the release-controller by default. A Rollout gets its releases from a release source named in `spec.releaseSourceRef: {kind, name}`; `spec.releasesImagePolicy` is ignored, and a Rollout without `releaseSourceRef` reports the condition `ReleaseSourceRequired` and receives no releases. This applies once the chart runs a rollout-controller release that has `releaseSourceRef`.
 
-Migrate before or together with that upgrade:
+There is one kind per source type: `OCIReleaseSource` (tags of an OCI image) and `HTTPReleaseSource` (a JSON feed, see [HTTPReleaseSource](http-release-source.md)). `kind` defaults to `OCIReleaseSource`. Migrate before or together with that upgrade:
 
-1. Create one `ReleaseSource` per app, in the Rollout's namespace. To keep reading an existing Flux `ImagePolicy`, reference it:
+1. Create one `OCIReleaseSource` per app, in the Rollout's namespace. To keep reading an existing Flux `ImagePolicy`, reference it:
 
    ```yaml
    apiVersion: kuberik.com/v1alpha1
-   kind: ReleaseSource
+   kind: OCIReleaseSource
    metadata:
      name: my-app
    spec:
-     oci:
-       imagePolicyRef:
-         name: my-app
+     imagePolicyRef:
+       name: my-app
    ```
 
-   Or describe the image directly with `oci.image` and `oci.policy` (see `examples/basic-rollout/releasesource.yaml`). `imagePolicyRef` cannot be combined with `policy` or `filterTags`.
-2. Wait until the `ReleaseSource` is Ready.
-3. Point each Rollout at it with `spec.releaseSourceRef: {name: my-app}`.
-4. Keep the Flux `ImagePolicy` and `ImageRepository` objects until releases flow through the `ReleaseSource`; only then remove them, unless a source still references them through `imagePolicyRef`.
+   Or describe the image directly with `image` and `policy` (see `examples/basic-rollout/ocireleasesource.yaml`). `imagePolicyRef` cannot be combined with `policy` or `filterTags`.
+2. Wait until the `OCIReleaseSource` is Ready.
+3. Point each Rollout at it with `spec.releaseSourceRef: {kind: OCIReleaseSource, name: my-app}`.
+4. Keep the Flux `ImagePolicy` and `ImageRepository` objects until releases flow through the source; only then remove them, unless a source still references them through `imagePolicyRef`.
 
-The rollout-controller no longer reads Flux `ImagePolicy` and `ImageRepository` objects, and its chart role no longer grants access to them; Rollouts read releases from a `ReleaseSource`.
+The rollout-controller no longer reads Flux `ImagePolicy` and `ImageRepository` objects, and its chart role no longer grants access to them.
+
+## Renaming ReleaseSource to OCIReleaseSource
+
+Early 0.10 release candidates had one kind, `ReleaseSource`, with the OCI fields under `spec.oci`. It is deprecated: the release after 0.10 stops reconciling it and its CRD leaves the chart. Until then it is still served and reconciled, carries a `Deprecated` condition, and a Rollout whose `kind` is `OCIReleaseSource` (the default) falls back to a `ReleaseSource` of the same name while no ready `OCIReleaseSource` exists. The Rollout's `status.releaseSource.kind` shows which one it reads, and its `ReleaseSourceReady` condition says "using deprecated ReleaseSource". `kuberik check` warns about every `ReleaseSource` still on a cluster.
+
+**Order.** Upgrade the chart first (new CRDs, then controllers), rename in Git afterwards. A rollout-controller from before the rename cannot read an `OCIReleaseSource`, so renaming first leaves Rollouts without releases. With Flux, make the app Kustomization `dependsOn` the one that installs Kuberik, so the rename never lands before the chart.
+
+Rename by moving the fields out of `spec.oci` and changing the kind. Before:
+
+```yaml
+kind: ReleaseSource
+metadata: {name: my-app, namespace: shop}
+spec:
+  oci:
+    image: ghcr.io/acme/my-app
+    policy: {semver: {range: ">=1.0.0"}}
+```
+
+After:
+
+```yaml
+kind: OCIReleaseSource
+metadata: {name: my-app, namespace: shop}
+spec:
+  image: ghcr.io/acme/my-app
+  policy: {semver: {range: ">=1.0.0"}}
+```
+
+Rollouts need no edit when they name the source without a `kind`; adding `kind: OCIReleaseSource` is fine too.
+
+**Two-step rename (recommended).** The renamed source is a new source: it lists the registry again and builds a new catalogue (slices `<name>-o00000`; the old ones are `<name>-00000`). The two-step order keeps each release's `firstSeen` (what cooldown ages count from) from the old catalogue.
+
+1. Commit 1: add the `OCIReleaseSource` with the same name next to the `ReleaseSource`.
+2. Wait for `kubectl get ocireleasesource -A` to show it Ready and `status.backfillComplete: true` (about 30 seconds in a rehearsal with 30 tags). The Rollout switches to it by itself.
+3. Commit 2: remove the `ReleaseSource`. Its slices are garbage collected a few seconds later. The Rollout stays Ready the whole time.
+
+**One-commit rename.** Replacing the object in a single commit also works. Flux creates the new source and prunes the old one in the same apply, and until the new source reports `backfillComplete` the Rollout holds with `ReleaseSourceReady=False`, reason `ReleaseSourceNotReady`. In a rehearsal this was a pause of about 20 to 30 seconds in picking new releases; nothing already deployed changed. In the rehearsal the `firstSeen` times carried over as well, but that is only guaranteed with the two-step rename. If Flux's prune and garbage collection beat the new reconciler, cooldown ages start again.
+
+**Metrics.** The `kind` label of `release_controller_releases`, `release_controller_slices`, `release_controller_resolve_errors_total` and `release_controller_sync_duration_seconds` used to be `oci`; it now holds the Kubernetes kind (`OCIReleaseSource`, `HTTPReleaseSource`, `ReleaseSource`). Update dashboards and alerts that select `kind="oci"`.
+
+**Names.** `OCIReleaseSource` and `HTTPReleaseSource` names are limited to 63 characters (the name is a label value on their slices).
+
+**RBAC for HTTP sources.** `OCIReleaseSource` is aggregated into the built-in `edit` role together with `ReleaseSource`. `HTTPReleaseSource` is deliberately not: it makes the release-controller fetch a URL the author chooses. Viewing is in `view`; to let someone write HTTP sources, bind the non-aggregated ClusterRole `release-controller-http-source-editor` where it is wanted:
+
+```bash
+kubectl -n platform create rolebinding eks-feeds \
+  --clusterrole=release-controller-http-source-editor --user=alice
+```
 
 ## Chart -> controller version matrix
 
@@ -96,7 +143,7 @@ The rollout-controller no longer reads Flux `ImagePolicy` and `ImageRepository` 
 
 **New RBAC.** The rollout-controller may `get`, `list`, `watch` and `patch` `helmreleases.helm.toolkit.fluxcd.io`, so Rollouts can deliver through a Flux HelmRelease. The chart grants it. If you install the controller from its install manifest instead of the chart, apply the manifest of the matching release. The chart also adds the `kuberik-rollout-approver` ClusterRole, the release catalogue read role for the release-controller, and the approval ValidatingAdmissionPolicies (Kubernetes 1.30+, `admissionPolicies.enabled`).
 
-**New CRDs.** `ApprovalPolicy`, `ClusterApprovalPolicy` and `RolloutApproval` (manual approvals), and `ReleaseSource` and `ReleaseSlice` (release-controller). Helm installs them during `helm upgrade`; they carry `helm.sh/resource-policy: keep`. New fields on `Rollout` and `HealthCheck` (automatic rollback, HelmRelease delivery, health observations) arrive with the same upgrade.
+**New CRDs.** `ApprovalPolicy`, `ClusterApprovalPolicy` and `RolloutApproval` (manual approvals), and `OCIReleaseSource`, `HTTPReleaseSource`, `ReleaseSlice` and the deprecated `ReleaseSource` (release-controller). Helm installs them during `helm upgrade`; they carry `helm.sh/resource-policy: keep`. New fields on `Rollout` and `HealthCheck` (automatic rollback, HelmRelease delivery, health observations) arrive with the same upgrade.
 
 **openkruise-controller.** The chart now defaults to an openkruise-controller release (see the matrix row) that clears stale conditions when a `RolloutTest` moves to `WaitingForStep`. Upgrade it together with the rest of the chart.
 

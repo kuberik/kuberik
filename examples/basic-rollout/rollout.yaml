@@ -2,7 +2,7 @@
 # promotes them through a 10-minute bake period.
 #
 # Requires the release-controller (installed by the kuberik chart by
-# default) and the ReleaseSource in releasesource.yaml.
+# default) and the OCIReleaseSource in ocireleasesource.yaml.
 ---
 apiVersion: kuberik.com/v1alpha1
 kind: Rollout
@@ -11,6 +11,7 @@ metadata:
   namespace: default
 spec:
   releaseSourceRef:
+    kind: OCIReleaseSource
     name: my-app
   versionHistoryLimit: 10
   bakeTime: 10m

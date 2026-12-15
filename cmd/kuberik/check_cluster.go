@@ -47,9 +47,24 @@ var requiredCRDs = []string{
 	"rollouts.kuberik.com",
 	"rolloutgates.kuberik.com",
 	"healthchecks.kuberik.com",
-	"releasesources.kuberik.com",
+	"ocireleasesources.kuberik.com",
+	"httpreleasesources.kuberik.com",
 	"releaseslices.kuberik.com",
 }
+
+// sourceKinds lists the release source kinds: the two current ones and the
+// deprecated ReleaseSource, which is read only to warn about it.
+var sourceKinds = []struct{ kind, resource string }{
+	{kindOCI, "ocireleasesources.kuberik.com"},
+	{kindHTTP, "httpreleasesources.kuberik.com"},
+	{kindLegacy, "releasesources.kuberik.com"},
+}
+
+const (
+	kindOCI    = "OCIReleaseSource"
+	kindHTTP   = "HTTPReleaseSource"
+	kindLegacy = "ReleaseSource"
+)
 
 // requiredControllers must run; the others are checked when installed.
 var requiredControllers = []string{"rollout-controller", "release-controller"}
@@ -162,9 +177,14 @@ func (c *cluster) load(ctx context.Context) {
 		c.info = cm.Data
 	}
 
-	var srcs list[releaseSource]
-	_ = getOptional(ctx, c.k, &srcs, "releasesources.kuberik.com", "-A")
-	c.sources = srcs.Items
+	for _, kc := range sourceKinds {
+		var srcs list[releaseSource]
+		_ = getOptional(ctx, c.k, &srcs, kc.resource, "-A")
+		for _, rs := range srcs.Items {
+			rs.Kind = kc.kind
+			c.sources = append(c.sources, rs)
+		}
+	}
 	var ros list[rollout]
 	_ = getOptional(ctx, c.k, &ros, "rollouts.kuberik.com", "-A")
 	c.rollouts = ros.Items
@@ -355,20 +375,27 @@ func (c *cluster) checkInstall() []finding {
 	return out
 }
 
-// sourceImage returns the image and tag filter a ReleaseSource reads,
-// following imagePolicyRef.
+// sourceImage returns the image and tag filter an OCI source reads,
+// following imagePolicyRef. The deprecated ReleaseSource nests these fields
+// under spec.oci.
 func (c *cluster) sourceImage(ctx context.Context, rs releaseSource) (image string, filter *tagFilter, err error) {
-	oci := rs.Spec.OCI
-	if oci == nil {
-		return "", nil, errors.New("no spec.oci")
+	image, filter, ref := rs.Spec.Image, rs.Spec.FilterTags, rs.Spec.ImagePolicyRef
+	if rs.Kind == kindHTTP {
+		return "", nil, errors.New("an HTTP source has no image")
 	}
-	if oci.ImagePolicyRef == nil {
-		return oci.Image, oci.FilterTags, nil
+	if rs.Kind == kindLegacy {
+		if rs.Spec.OCI == nil {
+			return "", nil, errors.New("no spec.oci")
+		}
+		image, filter, ref = rs.Spec.OCI.Image, rs.Spec.OCI.FilterTags, rs.Spec.OCI.ImagePolicyRef
+	}
+	if ref == nil {
+		return image, filter, nil
 	}
 	ns := rs.Metadata.Namespace
 	var pol imagePolicy
-	if err := c.k.get(ctx, &pol, "imagepolicies.image.toolkit.fluxcd.io", oci.ImagePolicyRef.Name, "-n", ns); err != nil {
-		return "", nil, fmt.Errorf("ImagePolicy %s: %w", oci.ImagePolicyRef.Name, err)
+	if err := c.k.get(ctx, &pol, "imagepolicies.image.toolkit.fluxcd.io", ref.Name, "-n", ns); err != nil {
+		return "", nil, fmt.Errorf("ImagePolicy %s: %w", ref.Name, err)
 	}
 	var repo imageRepository
 	if err := c.k.get(ctx, &repo, "imagerepositories.image.toolkit.fluxcd.io", pol.Spec.ImageRepositoryRef.Name, "-n", ns); err != nil {
@@ -377,14 +404,19 @@ func (c *cluster) sourceImage(ctx context.Context, rs releaseSource) (image stri
 	return repo.Spec.Image, pol.Spec.FilterTags, nil
 }
 
-// rolloutImage returns the image of the ReleaseSource a Rollout reads.
+// rolloutImage returns the image of the release source a Rollout reads. A
+// Rollout without a kind reads an OCIReleaseSource.
 func (c *cluster) rolloutImage(ctx context.Context, ns, name string) string {
 	for _, ro := range c.rollouts {
 		if ro.Metadata.Namespace != ns || ro.Metadata.Name != name || ro.Spec.ReleaseSourceRef == nil {
 			continue
 		}
+		kind := ro.Spec.ReleaseSourceRef.Kind
+		if kind == "" {
+			kind = kindOCI
+		}
 		for _, rs := range c.sources {
-			if rs.Metadata.Namespace == ns && rs.Metadata.Name == ro.Spec.ReleaseSourceRef.Name {
+			if rs.Kind == kind && rs.Metadata.Namespace == ns && rs.Metadata.Name == ro.Spec.ReleaseSourceRef.Name {
 				img, _, _ := c.sourceImage(ctx, rs)
 				return img
 			}
@@ -398,7 +430,12 @@ func (c *cluster) checkSources(ctx context.Context, r remotes) []finding {
 	var out []finding
 	good := 0
 	for _, rs := range c.sources {
-		what := "ReleaseSource " + rs.Metadata.key()
+		what := rs.Kind + " " + rs.Metadata.key()
+		if rs.Kind == kindLegacy {
+			// Still reconciled for one release, then removed with its CRD.
+			out = append(out, finding{warn, scope, what + " is deprecated",
+				"rename it to OCIReleaseSource (fields move out of spec.oci) before upgrading past kuberik 0.10; see docs/upgrade.md"})
+		}
 		if rs.Status.Newest == nil {
 			out = append(out, c.whyNoRelease(ctx, r, rs, what))
 			continue
@@ -412,15 +449,18 @@ func (c *cluster) checkSources(ctx context.Context, r remotes) []finding {
 		good++
 	}
 	if good > 0 {
-		out = append(out, finding{pass, scope, fmt.Sprintf("%d ReleaseSources found a release with a revision", good), ""})
+		out = append(out, finding{pass, scope, fmt.Sprintf("%d release sources found a release with a revision", good), ""})
 	}
 	return out
 }
 
 func (c *cluster) whyNoRelease(ctx context.Context, r remotes, rs releaseSource, what string) finding {
 	scope := c.name()
+	if rs.Kind == kindHTTP {
+		return finding{fail, scope, what + " found no release", "check its Ready condition and spec.releases (" + c.kubectl("-n %s describe httpreleasesource %s", rs.Metadata.Namespace, rs.Metadata.Name) + ")"}
+	}
 	if cond := findCondition(rs.Status.Conditions, "SourceReachable"); cond != nil && cond.Status == "False" {
-		return finding{fail, scope, fmt.Sprintf("%s found no release: registry unreachable (%s)", what, cond.Message), "check spec.oci.image and spec.oci.secretRef"}
+		return finding{fail, scope, fmt.Sprintf("%s found no release: registry unreachable (%s)", what, cond.Message), "check spec.image and spec.secretRef"}
 	}
 	if rs.Status.LastSyncTime == "" {
 		// The controller sets lastSyncTime after its first successful scan, and
@@ -461,7 +501,7 @@ func (c *cluster) whyNoRelease(ctx context.Context, r remotes, rs releaseSource,
 		}
 		return finding{fail, scope,
 			fmt.Sprintf("%s found no release: %d of %d tags match %q but none fit the policy", what, matched, len(tags), filter.Pattern),
-			"check spec policy and filterTags.extract (" + c.kubectl("-n %s describe releasesource %s", rs.Metadata.Namespace, rs.Metadata.Name) + ")"}
+			"check spec policy and filterTags.extract (" + c.kubectl("-n %s describe %s %s", rs.Metadata.Namespace, strings.ToLower(rs.Kind), rs.Metadata.Name) + ")"}
 	}
 	return finding{fail, scope,
 		fmt.Sprintf("%s found no release: %d tags but none fit the policy (latest: %s)", what, len(tags), strings.Join(sample, ", ")),

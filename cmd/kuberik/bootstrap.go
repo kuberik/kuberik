@@ -18,7 +18,7 @@ const fluxVersion = "v2.10.2"
 const fluxInstallURL = "https://github.com/fluxcd/flux2/releases/download/" + fluxVersion + "/install.yaml"
 
 // fluxSkippedComponents are the Flux components bootstrap leaves out of
-// Flux's install.yaml. Kuberik reads releases from a ReleaseSource, so the
+// Flux's install.yaml. Kuberik reads releases from a release source (OCIReleaseSource), so the
 // image automation controllers are not needed; source-watcher is an opt-in
 // extra in Flux itself. What remains is Flux's default set: source,
 // kustomize, helm and notification controllers.
@@ -49,7 +49,7 @@ at the version of this CLI (rollout-controller and release-controller, plus the
 integration controllers with --all).
 
 Flux applies the release a Rollout picks; the release-controller serves the
-ReleaseSource objects Rollouts read their releases from. Flux's image
+release source objects (OCIReleaseSource) Rollouts read their releases from. Flux's image
 automation controllers are not installed: Kuberik does not need them.
 
 Equivalent to:

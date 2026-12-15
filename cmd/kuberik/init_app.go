@@ -73,7 +73,7 @@ var initAppCmd = &cobra.Command{
 	Long: `Write the files that deploy one app with Kuberik, ready to commit. Nothing
 is applied to a cluster.
 
-It writes a Namespace, a ReleaseSource that lists the image's tags, a
+It writes a Namespace, an OCIReleaseSource that lists the image's tags, a
 Rollout with a HealthCheck, and a GitRepository with the Flux object the
 Rollout drives: a Kustomization whose ${APP_VERSION} substitute it sets
 (--kustomize, the default), or a HelmRelease whose image.tag value it
@@ -167,7 +167,7 @@ func newAppOptions(name, ns string) (appOptions, error) {
 			o.Tags = "semver"
 		}
 	case "sha":
-		return o, errors.New(`--tags sha: plain sha-<short> tags carry no order, so no ReleaseSource policy can tell which build is newest; tag main-{{sha}}-{{commit_date 'X'}} instead (--tags main)`)
+		return o, errors.New(`--tags sha: plain sha-<short> tags carry no order, so no OCIReleaseSource policy can tell which build is newest; tag main-{{sha}}-{{commit_date 'X'}} instead (--tags main)`)
 	default:
 		return o, fmt.Errorf(`--tags must be "main" or "semver", not %q`, appFlags.tags)
 	}
@@ -295,14 +295,14 @@ func renderApp(o appOptions) (map[string]string, error) {
 		base = "pipeline/"
 	}
 	files[base+"namespace.yaml"] = renderNamespace(o)
-	files[base+"releasesource.yaml"] = renderReleaseSource(o)
+	files[base+"ocireleasesource.yaml"] = renderOCIReleaseSource(o)
 	files[base+"rollout.yaml"] = renderRollout(o)
 	firstTier := ""
 	if len(o.Envs) > 0 {
 		firstTier = o.Envs[0].Tier
 	}
 	files[base+"flux.yaml"] = renderFlux(o, firstTier)
-	resources := "resources:\n  - namespace.yaml\n  - releasesource.yaml\n  - rollout.yaml\n  - flux.yaml\n"
+	resources := "resources:\n  - namespace.yaml\n  - ocireleasesource.yaml\n  - rollout.yaml\n  - flux.yaml\n"
 	if len(o.Envs) == 0 {
 		files["kustomization.yaml"] = "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\n" + resources
 		return files, nil
@@ -323,20 +323,20 @@ func meta(kind, apiVersion, name, ns string) string {
 	return fmt.Sprintf("apiVersion: %s\nkind: %s\nmetadata:\n  name: %s\n  namespace: %s\n", apiVersion, kind, name, ns)
 }
 
-func renderReleaseSource(o appOptions) string {
+func renderOCIReleaseSource(o appOptions) string {
 	var b strings.Builder
 	if o.Tags == "semver" {
 		b.WriteString("# Lists the image's tags; CI tags each release with its version (1.4.0).\n")
 	} else {
 		b.WriteString("# Lists the image's tags; CI tags each build main-<short sha>-<commit unix time>.\n")
 	}
-	b.WriteString(meta("ReleaseSource", "kuberik.com/v1alpha1", o.Name, o.Namespace))
-	fmt.Fprintf(&b, "spec:\n  oci:\n    image: %s\n", o.Image)
+	b.WriteString(meta("OCIReleaseSource", "kuberik.com/v1alpha1", o.Name, o.Namespace))
+	fmt.Fprintf(&b, "spec:\n  image: %s\n", o.Image)
 	if o.Tags == "semver" {
-		b.WriteString("    policy:\n      semver:\n        range: \">=0.0.0\"  # stable versions only\n")
+		b.WriteString("  policy:\n    semver:\n      range: \">=0.0.0\"  # stable versions only\n")
 	} else {
-		b.WriteString("    filterTags:\n      pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'\n      extract: '$ts'\n")
-		b.WriteString("    policy:\n      numerical:\n        order: asc  # highest timestamp wins\n")
+		b.WriteString("  filterTags:\n    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'\n    extract: '$ts'\n")
+		b.WriteString("  policy:\n    numerical:\n      order: asc  # highest timestamp wins\n")
 	}
 	return b.String()
 }
@@ -351,7 +351,7 @@ func renderRollout(o appOptions) string {
 	b.WriteString(meta("HealthCheck", "kuberik.com/v1alpha1", o.Name, o.Namespace))
 	fmt.Fprintf(&b, "  labels:\n    app: %s\n  annotations:\n    %s: %q\nspec:\n  class: %s\n---\n", o.Name, annotation, o.Name, class)
 	b.WriteString(meta("Rollout", "kuberik.com/v1alpha1", o.Name, o.Namespace))
-	fmt.Fprintf(&b, "spec:\n  releaseSourceRef:\n    name: %s\n  bakeTime: 5m\n  deployTimeout: 10m\n", o.Name)
+	fmt.Fprintf(&b, "spec:\n  releaseSourceRef:\n    kind: OCIReleaseSource\n    name: %s\n  bakeTime: 5m\n  deployTimeout: 10m\n", o.Name)
 	fmt.Fprintf(&b, "  healthCheckSelector:\n    selector:\n      matchLabels:\n        app: %s\n", o.Name)
 	return b.String()
 }

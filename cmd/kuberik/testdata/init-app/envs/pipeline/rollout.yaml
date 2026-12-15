@@ -18,6 +18,7 @@ metadata:
   namespace: hello-world
 spec:
   releaseSourceRef:
+    kind: OCIReleaseSource
     name: hello-world
   bakeTime: 5m
   deployTimeout: 10m

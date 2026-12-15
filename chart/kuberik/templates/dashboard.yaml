@@ -270,6 +270,8 @@ rules:
     resources:
       - rolloutgates
       - releasesources
+      - ocireleasesources
+      - httpreleasesources
     verbs:
       - update
   # reconcile (reconcile.fluxcd.io/requestedAt)

@@ -5,7 +5,7 @@ Use `Environment` resources to order promotion across environments. Production d
 ## Prerequisites
 
 - environment-controller is installed (`integrations.environment.enabled=true` in the Helm chart, or `kuberik install --all`).
-- You have a Rollout named `my-app` in both the `staging` and `production` namespaces, each reading its releases from a ReleaseSource.
+- You have a Rollout named `my-app` in both the `staging` and `production` namespaces, each reading its releases from an OCIReleaseSource.
 - A `github-token` Secret in each Environment's namespace with a GitHub token that can write Deployments to `myorg/my-app`.
 
 ## Apply

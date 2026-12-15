@@ -233,7 +233,7 @@ func checkEnvironmentsAgree(ctx context.Context, cs []*cluster) []finding {
 			if v := disagree(byTier[t], func(m member) string {
 				return m.c.rolloutImage(ctx, m.e.Metadata.Namespace, m.e.Spec.RolloutRef.Name)
 			}); v != "" {
-				add(finding{fail, scope, t + " ReleaseSource image differs: " + v, "point the " + t + " ReleaseSources of every cluster at the same image"})
+				add(finding{fail, scope, t + " release source image differs: " + v, "point the " + t + " release sources of every cluster at the same image"})
 			}
 		}
 

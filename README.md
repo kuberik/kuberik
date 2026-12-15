@@ -145,6 +145,7 @@ Docs also available in this repo:
 - [Metrics](docs/metrics.md) - controller metrics and suggested alerts
 - [Migration Guide](docs/migration.md) - from Argo Rollouts, Flagger, or kubectl apply
 - [Upgrade Guide](docs/upgrade.md) - upgrade order, chart/controller compatibility, rollback
+- [HTTPReleaseSource](docs/http-release-source.md) - releases from a JSON feed (EKS minors, vendor feeds)
 - [Operations Runbook](docs/operations.md) - day-2 ops, weekly/quarterly cadence, backups
 - [Security Hardening](docs/security-hardening.md) - production posture
 - [Troubleshooting](docs/troubleshooting.md) - common issues and fixes

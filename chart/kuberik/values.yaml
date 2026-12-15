@@ -80,7 +80,7 @@ rolloutController:
   extraArgs: []
   extraEnv: []
 
-# release-controller: watches OCI registries and publishes ReleaseSource /
+# release-controller: watches OCI registries and publishes OCIReleaseSource / HTTPReleaseSource /
 # ReleaseSlice objects that Rollouts reference through spec.releaseSourceRef.
 # Required for Rollouts to receive releases. Its CRDs ship with
 # crds.install regardless of this toggle.

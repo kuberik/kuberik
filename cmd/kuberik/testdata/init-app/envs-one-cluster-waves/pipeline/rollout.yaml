@@ -18,6 +18,7 @@ metadata:
   namespace: shop
 spec:
   releaseSourceRef:
+    kind: OCIReleaseSource
     name: shop
   bakeTime: 5m
   deployTimeout: 10m

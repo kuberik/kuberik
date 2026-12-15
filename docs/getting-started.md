@@ -5,7 +5,7 @@ This guide walks you through installing Kuberik and deploying your first Rollout
 ## Prerequisites
 
 - Kubernetes cluster (1.25+)
-- [Flux](https://fluxcd.io/docs/installation/) 2.7 or later, installed with the image-reflector-controller component
+- [Flux](https://fluxcd.io/docs/installation/) 2.7 or later (the image-reflector-controller is needed only if an OCIReleaseSource uses `imagePolicyRef`)
 - `kubectl` configured to access your cluster
 
 ## Install
@@ -30,32 +30,24 @@ kubectl get pods -n kuberik-system
 
 ## Deploy Your First Rollout
 
-### 1. Set up Flux image tracking
+### 1. Create an OCIReleaseSource
 
-Kuberik uses Flux's `ImageRepository` and `ImagePolicy` to discover new releases. If you already have these configured, skip to step 2.
+The release-controller lists the tags of an OCI image and the `policy` decides which one is newest. To keep using a Flux `ImagePolicy` instead, set `imagePolicyRef: {name: my-app}` and leave out `image` and `policy`.
 
 ```yaml
-apiVersion: image.toolkit.fluxcd.io/v1
-kind: ImageRepository
+apiVersion: kuberik.com/v1alpha1
+kind: OCIReleaseSource
 metadata:
   name: my-app
-  namespace: flux-system
+  namespace: default
 spec:
   image: ghcr.io/myorg/my-app
-  interval: 1m
----
-apiVersion: image.toolkit.fluxcd.io/v1
-kind: ImagePolicy
-metadata:
-  name: my-app
-  namespace: flux-system
-spec:
-  imageRepositoryRef:
-    name: my-app
   policy:
     semver:
       range: '>=1.0.0'
 ```
+
+`kuberik init source --name my-app --image ghcr.io/myorg/my-app` prints this. Wait until `kubectl get ocireleasesource my-app` shows it Ready.
 
 ### 2. Create a Rollout
 
@@ -66,7 +58,8 @@ metadata:
   name: my-app
   namespace: default
 spec:
-  releasesImagePolicy:
+  releaseSourceRef:
+    kind: OCIReleaseSource
     name: my-app
   versionHistoryLimit: 10
   bakeTime: "10m"
@@ -123,7 +116,7 @@ kubectl get rollouts
 kubectl describe rollout my-app
 ```
 
-The rollout controller will automatically detect new releases from the ImagePolicy and promote them through your pipeline.
+The rollout controller will automatically detect new releases from the OCIReleaseSource and promote them through your pipeline.
 
 ## Add a Deployment Gate
 
