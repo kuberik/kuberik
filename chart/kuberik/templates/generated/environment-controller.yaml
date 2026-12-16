@@ -432,6 +432,7 @@ spec:
             {{- with .Values.integrations.environment.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "environmentController") | indent 12 }}
           command:
             - /manager
           env:
@@ -444,6 +445,7 @@ spec:
             {{- with .Values.integrations.environment.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedEnv" (list . "environmentController") | indent 12 }}
           image: {{ include "kuberik.image" (list .Values.integrations.environment.image (include "kuberik.version.environmentController" .)) }}
           livenessProbe:
             httpGet:

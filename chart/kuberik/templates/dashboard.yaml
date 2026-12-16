@@ -436,6 +436,24 @@ spec:
             - name: ALLOW_ANONYMOUS_WRITES
               value: "true"
             {{- end }}
+            {{- if (include "kuberik.githubCache.enabled" .) }}
+            # GitHub answers cached in Valkey (survive restarts); see githubCache in values.yaml.
+            - name: GITHUB_CACHE
+              value: valkey
+            - name: GITHUB_CACHE_VALKEY_ADDRS
+              value: {{ include "kuberik.githubCache.addrs" . | quote }}
+            - name: GITHUB_CACHE_TTL
+              value: {{ .Values.githubCache.valkey.ttl | quote }}
+            {{- with .Values.githubCache.valkey.username }}
+            - name: GITHUB_CACHE_VALKEY_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.githubCache.valkey.tls }}
+            - name: GITHUB_CACHE_VALKEY_TLS
+              value: "true"
+            {{- end }}
+            {{- include "kuberik.githubCache.passwordEnv" . | nindent 12 }}
+            {{- end }}
             {{- with (dig "githubApp" "existingSecret" "" .Values.dashboard) }}
             # GitHub App user-authorization (commit changelists). Keys:
             # clientId, clientSecret.

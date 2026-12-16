@@ -215,6 +215,7 @@ spec:
             {{- with .Values.integrations.datadog.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "datadogController") | indent 12 }}
           command:
             - /manager
           env:
@@ -239,6 +240,7 @@ spec:
             {{- with .Values.integrations.datadog.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedEnv" (list . "datadogController") | indent 12 }}
           image: {{ include "kuberik.image" (list .Values.integrations.datadog.image (include "kuberik.version.datadogController" .)) }}
           livenessProbe:
             httpGet:

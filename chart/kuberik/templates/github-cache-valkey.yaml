@@ -1,0 +1,114 @@
+{{- if (include "kuberik.githubCache.bundled" .) }}
+{{- $v := .Values.githubCache.valkey }}
+{{- if not $v.existingSecret }}
+{{- /* one password for the life of the release: reuse the Secret if it already exists */}}
+{{- $existing := lookup "v1" "Secret" .Values.namespace "kuberik-github-cache" }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kuberik-github-cache
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    app.kubernetes.io/component: github-cache
+type: Opaque
+data:
+  password: {{ if $existing }}{{ index $existing.data "password" }}{{ else }}{{ randAlphaNum 32 | b64enc }}{{ end }}
+{{- end }}
+---
+# A cache, not a database: no persistence, no PVC. If the pod restarts, the
+# dashboard and the environment controller fall back to memory and refill it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kuberik-github-cache
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    app.kubernetes.io/component: github-cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kuberik-github-cache
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kuberik-github-cache
+        app.kubernetes.io/component: github-cache
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: {{ include "kuberik.image" (list $v.image $v.image.tag) }}
+          imagePullPolicy: {{ $v.image.pullPolicy | default "IfNotPresent" }}
+          command: ["sh", "-c"]
+          args:
+            - exec valkey-server --save "" --appendonly no --maxmemory {{ $v.maxMemory }} --maxmemory-policy allkeys-lru --requirepass "$VALKEY_PASSWORD"
+          env:
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kuberik.githubCache.secret" . }}
+                  key: password
+          ports:
+            - name: valkey
+              containerPort: 6379
+          readinessProbe:
+            tcpSocket:
+              port: valkey
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: valkey
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kuberik-github-cache
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    app.kubernetes.io/component: github-cache
+spec:
+  selector:
+    app.kubernetes.io/name: kuberik-github-cache
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey
+{{- end }}

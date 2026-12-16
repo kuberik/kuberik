@@ -321,6 +321,7 @@ spec:
             {{- with .Values.releaseController.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "releaseController") | indent 12 }}
           command:
             - /manager
           image: {{ include "kuberik.image" (list .Values.releaseController.image (include "kuberik.version.releaseController" .)) }}
