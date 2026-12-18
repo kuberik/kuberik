@@ -778,6 +778,7 @@ spec:
             {{- with .Values.rolloutController.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "rolloutController") | indent 12 }}
           command:
             - /manager
           image: {{ include "kuberik.image" (list .Values.rolloutController.image (include "kuberik.version.rolloutController" .)) }}

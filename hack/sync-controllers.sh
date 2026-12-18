@@ -13,6 +13,10 @@
 # gets are the same: <values>.enabled, image, replicas, resources, extraArgs,
 # extraEnv, priorityClassName, topologySpreadConstraints, plus the chart-wide
 # imagePullSecrets, podSecurityContext, nodeSelector, tolerations and affinity.
+# Chart-level settings that a controller needs as args or env (today only the
+# GitHub cache for the environment controller) come in through the
+# kuberik.injectedArgs / kuberik.injectedEnv helpers placed after extraArgs and
+# extraEnv.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 chart="$root/chart/kuberik"
@@ -105,8 +109,10 @@ PY
     /: __REPLICAS__$/ { sub(/__REPLICAS__/, "{{ " v ".replicas }}") }
     /: __IMAGE__$/    { sub(/__IMAGE__/, "{{ include \"kuberik.image\" (list " v ".image (include \"kuberik.version." vdef "\" .)) }}") }
     /: __PULL_POLICY__$/ { sub(/__PULL_POLICY__/, "{{ " v ".image.pullPolicy | default \"IfNotPresent\" }}") }
-    /- __EXTRA_ARGS__$/ { n = ind($0); print sp(n) "{{- with " v ".extraArgs }}"; print sp(n) "{{- toYaml . | nindent " n " }}"; print sp(n) "{{- end }}"; next }
-    /- __EXTRA_ENV__$/  { n = ind($0); print sp(n) "{{- with " v ".extraEnv }}"; print sp(n) "{{- toYaml . | nindent " n " }}"; print sp(n) "{{- end }}"; next }
+    /- __EXTRA_ARGS__$/ { n = ind($0); print sp(n) "{{- with " v ".extraArgs }}"; print sp(n) "{{- toYaml . | nindent " n " }}"; print sp(n) "{{- end }}"
+      print sp(n) "{{- include \"kuberik.injectedArgs\" (list . \"" vdef "\") | indent " n " }}"; next }
+    /- __EXTRA_ENV__$/  { n = ind($0); print sp(n) "{{- with " v ".extraEnv }}"; print sp(n) "{{- toYaml . | nindent " n " }}"; print sp(n) "{{- end }}"
+      print sp(n) "{{- include \"kuberik.injectedEnv\" (list . \"" vdef "\") | indent " n " }}"; next }
     /__ENV_BLOCK__: x$/ {
       n = ind($0); print sp(n) "{{- with " v ".extraEnv }}"; print sp(n) "env:"; print sp(n) "  {{- toYaml . | nindent " n + 2 " }}"; print sp(n) "{{- end }}"; next }
     /: __RESOURCES__$/ {

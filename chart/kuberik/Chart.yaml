@@ -26,3 +26,10 @@ keywords:
   - continuous-delivery
   - rollout
 icon: https://raw.githubusercontent.com/kuberik/kuberik/main/logo.svg
+dependencies:
+  # The GitHub cache's bundled Valkey: the official chart (https://github.com/valkey-io/valkey-helm),
+  # vendored in charts/. Configure it under `valkey:` in values.yaml.
+  - name: valkey
+    version: 1.1.1
+    repository: https://valkey.io/valkey-helm/
+    condition: githubCache.valkey.enabled

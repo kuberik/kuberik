@@ -331,6 +331,7 @@ spec:
             {{- with .Values.integrations.openkruise.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "openkruiseController") | indent 12 }}
           command:
             - /manager
           image: {{ include "kuberik.image" (list .Values.integrations.openkruise.image (include "kuberik.version.openkruiseController" .)) }}

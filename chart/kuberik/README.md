@@ -208,6 +208,35 @@ auth:
 
 Bind RBAC to the token's `email` (kind `User`) and `groups` (kind `Group`). The chart grants the dashboard service account `impersonate` on users and groups (ClusterRole `rollout-dashboard-impersonate`): that account can act as any user, so treat it like an admin credential.
 
+### Keep the GitHub cache across restarts (Valkey)
+
+The dashboard and the environment controller cache GitHub answers in memory and revalidate each one (a `304` costs no rate limit), but a restart or upgrade empties that cache. With Valkey it survives, and both components share it.
+
+The bundled Valkey is the official chart ([valkey-io/valkey-helm](https://github.com/valkey-io/valkey-helm)), vendored as a dependency and configured under `valkey:`. Our defaults: one pod, no persistence, no PVC, LRU eviction at 256 MB, ACL auth with a generated password (Secret `kuberik-github-cache-auth`, kept across upgrades).
+
+```yaml
+githubCache:
+  valkey:
+    enabled: true
+```
+
+High availability: 3 Valkey pods, 3 Sentinels for failover, and HAProxy in front, which always routes to the current primary; the components connect through it automatically. The official chart requires persistent volumes for replication, so this needs a storage class:
+
+```yaml
+githubCache:
+  valkey:
+    enabled: true
+valkey:
+  replica: {enabled: true, replicas: 3}
+  sentinel: {enabled: true}
+  haproxy: {enabled: true}
+  persistence: {enabled: true, size: 1Gi}
+```
+
+Your own Valkey or Redis instead: `githubCache.valkey.address: host:port` (plus `existingSecret` with key `password`, `username`, `tls`).
+
+Valkey is only an optimisation: if it is unreachable both components keep working on memory. Tokens are never written to it (entries are keyed by a hash of the token). Needs environment-controller and rollout-dashboard releases that know `--github-cache` / `GITHUB_CACHE`.
+
 ### Dashboard access without sign-in
 
 Without `auth.oidc.issuerUrl` every request runs as the dashboard's service account, so the dashboard is read-only: it shows every rollout to anyone who reaches it and refuses every action with `403`. Set `dashboard.allowAnonymous: true` to allow actions anyway, on a private network only. The install notes warn when an Ingress or HTTPRoute exposes the dashboard without sign-in.

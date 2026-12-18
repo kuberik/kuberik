@@ -213,6 +213,7 @@ spec:
             {{- with .Values.integrations.prometheus.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- include "kuberik.injectedArgs" (list . "prometheusController") | indent 12 }}
           command:
             - /manager
           image: {{ include "kuberik.image" (list .Values.integrations.prometheus.image (include "kuberik.version.prometheusController" .)) }}
