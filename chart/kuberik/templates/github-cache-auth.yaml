@@ -1,0 +1,16 @@
+{{- if and .Values.githubCache.valkey.enabled (eq (dig "auth" "usersExistingSecret" "" .Values.valkey) "kuberik-github-cache-auth") }}
+{{- /* Passwords for the bundled Valkey (key `default`) and its Sentinels (key `sentinel`), generated once and kept across upgrades. */}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "kuberik-github-cache-auth" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kuberik-github-cache-auth
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kuberik.labels" . | nindent 4 }}
+    app.kubernetes.io/component: github-cache
+type: Opaque
+data:
+  default: {{ if $existing }}{{ index $existing.data "default" }}{{ else }}{{ randAlphaNum 32 | b64enc }}{{ end }}
+  sentinel: {{ if $existing }}{{ index $existing.data "sentinel" }}{{ else }}{{ randAlphaNum 32 | b64enc }}{{ end }}
+{{- end }}

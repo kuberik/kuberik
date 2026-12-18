@@ -56,28 +56,32 @@ the pinned version. Used by the generated controller templates.
 {{- with .Values.githubCache }}{{ if or .valkey.enabled .valkey.address }}true{{ end }}{{ end -}}
 {{- end -}}
 
-{{/* Deploy the bundled Valkey: enabled and no address of your own. */}}
-{{- define "kuberik.githubCache.bundled" -}}
-{{- with .Values.githubCache }}{{ if and .valkey.enabled (not .valkey.address) }}true{{ end }}{{ end -}}
-{{- end -}}
-
+{{/* host:port the components connect to: your own, else the bundled chart's HAProxy (HA) or its Service. */}}
 {{- define "kuberik.githubCache.addrs" -}}
-{{- if .Values.githubCache.valkey.address -}}{{ .Values.githubCache.valkey.address }}{{- else -}}kuberik-github-cache.{{ .Values.namespace }}.svc:6379{{- end -}}
+{{- $v := .Values.valkey | default dict -}}
+{{- $name := $v.fullnameOverride | default "kuberik-github-cache" -}}
+{{- if .Values.githubCache.valkey.address -}}{{ .Values.githubCache.valkey.address }}
+{{- else if (dig "haproxy" "enabled" false $v) -}}{{ $name }}-haproxy.{{ .Release.Namespace }}.svc:6379
+{{- else -}}{{ $name }}.{{ .Release.Namespace }}.svc:6379
+{{- end -}}
 {{- end -}}
 
-{{/* The Secret holding the password, or "" for no auth. */}}
-{{- define "kuberik.githubCache.secret" -}}
-{{- if .Values.githubCache.valkey.existingSecret -}}{{ .Values.githubCache.valkey.existingSecret }}{{- else if (include "kuberik.githubCache.bundled" .) -}}kuberik-github-cache{{- end -}}
-{{- end -}}
-
-{{/* Password env var for a container (list items). */}}
+{{/* Password env var for a container (list items); none without auth. */}}
 {{- define "kuberik.githubCache.passwordEnv" -}}
-{{- with (include "kuberik.githubCache.secret" .) }}
+{{- if .Values.githubCache.valkey.address }}
+{{- with .Values.githubCache.valkey.existingSecret }}
 - name: GITHUB_CACHE_VALKEY_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ . }}
       key: password
+{{- end }}
+{{- else if (dig "auth" "enabled" false (.Values.valkey | default dict)) }}
+- name: GITHUB_CACHE_VALKEY_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ dig "auth" "usersExistingSecret" "kuberik-github-cache-auth" .Values.valkey }}
+      key: default
 {{- end }}
 {{- end -}}
 

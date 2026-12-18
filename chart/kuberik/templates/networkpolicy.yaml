@@ -55,12 +55,13 @@ spec:
           protocol: TCP
         - port: 6443
           protocol: TCP
-    {{- if (include "kuberik.githubCache.bundled" .) }}
-    # The bundled GitHub cache (Valkey).
+    {{- if and .Values.githubCache.valkey.enabled (not .Values.githubCache.valkey.address) }}
+    # The bundled GitHub cache (Valkey, and HAProxy in front of it when HA).
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: kuberik-github-cache
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/name: valkey
       ports:
         - port: 6379
           protocol: TCP
